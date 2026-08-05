@@ -125,6 +125,10 @@
     background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:12px;
   }
   .item-top{display:flex; justify-content:space-between; gap:12px; align-items:flex-start;}
+  .item-actions{display:flex; gap:2px; align-items:center;}
+  .item-actions .btn-ghost{padding:4px 7px; font-size:14px;}
+  .item-actions .btn-ghost:disabled{opacity:0.25; cursor:default;}
+  .item-actions .btn-ghost:disabled:hover{color:#9a9384;}
   .item-title-row{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
   .item-icon{width:30px; height:30px; border-radius:8px; background:var(--paper-2); display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0;}
   .item-fields{display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px 16px; margin-top:12px;}
@@ -530,7 +534,11 @@
             '<div class="item-icon">'+(transportIcons[item.type]||'●')+'</div>'+
             '<select class="type-select" data-field="type">'+opts+'</select>'+
           '</div>'+
-          '<button class="btn btn-ghost btn-sm" data-action="del">Remover</button>'+
+          '<div class="item-actions">'+
+            '<button class="btn btn-ghost btn-sm" data-action="up" title="Mover para cima">↑</button>'+
+            '<button class="btn btn-ghost btn-sm" data-action="down" title="Mover para baixo">↓</button>'+
+            '<button class="btn btn-ghost btn-sm" data-action="del">Remover</button>'+
+          '</div>'+
         '</div>'+
         '<div class="item-fields">'+
           '<div class="field"><label>De</label><div class="val" contenteditable="true" data-field="from" data-ph="Origem">'+(item.from||'')+'</div></div>'+
@@ -571,7 +579,11 @@
             '<div class="item-icon">⌂</div>'+
             '<div class="val" style="font-family:Fraunces,serif;font-size:16px;" contenteditable="true" data-field="name" data-ph="Nome do lugar">'+(item.name||'')+'</div>'+
           '</div>'+
-          '<button class="btn btn-ghost btn-sm" data-action="del">Remover</button>'+
+          '<div class="item-actions">'+
+            '<button class="btn btn-ghost btn-sm" data-action="up" title="Mover para cima">↑</button>'+
+            '<button class="btn btn-ghost btn-sm" data-action="down" title="Mover para baixo">↓</button>'+
+            '<button class="btn btn-ghost btn-sm" data-action="del">Remover</button>'+
+          '</div>'+
         '</div>'+
         '<div class="item-fields">'+
           '<div class="field"><label>Cidade / bairro</label><div class="val" contenteditable="true" data-field="location" data-ph="Onde fica">'+(item.location||'')+'</div></div>'+
@@ -609,7 +621,11 @@
             '<div class="item-icon">'+(extraIcons[item.category]||'●')+'</div>'+
             '<select class="type-select" data-field="category">'+opts+'</select>'+
           '</div>'+
-          '<button class="btn btn-ghost btn-sm" data-action="del">Remover</button>'+
+          '<div class="item-actions">'+
+            '<button class="btn btn-ghost btn-sm" data-action="up" title="Mover para cima">↑</button>'+
+            '<button class="btn btn-ghost btn-sm" data-action="down" title="Mover para baixo">↓</button>'+
+            '<button class="btn btn-ghost btn-sm" data-action="del">Remover</button>'+
+          '</div>'+
         '</div>'+
         '<div class="item-fields">'+
           '<div class="field"><label>Descrição</label><div class="val" contenteditable="true" data-field="desc" data-ph="Ex: Jantar, presente...">'+(item.desc||'')+'</div></div>'+
@@ -641,6 +657,27 @@
         scheduleSave();
       });
     });
+    var upBtn = card.querySelector('[data-action="up"]');
+    var downBtn = card.querySelector('[data-action="down"]');
+    if(upBtn && downBtn){
+      var idxNow = arr.findIndex(function(x){ return x.id===item.id; });
+      upBtn.disabled = idxNow<=0;
+      downBtn.disabled = idxNow>=arr.length-1;
+      upBtn.addEventListener('click', function(){
+        var i = arr.findIndex(function(x){ return x.id===item.id; });
+        if(i>0){
+          var tmp = arr[i-1]; arr[i-1] = arr[i]; arr[i] = tmp;
+          rerender(); scheduleSave();
+        }
+      });
+      downBtn.addEventListener('click', function(){
+        var i = arr.findIndex(function(x){ return x.id===item.id; });
+        if(i>-1 && i<arr.length-1){
+          var tmp = arr[i+1]; arr[i+1] = arr[i]; arr[i] = tmp;
+          rerender(); scheduleSave();
+        }
+      });
+    }
     card.querySelector('[data-action="del"]').addEventListener('click', function(){
       if(confirm('Remover este item?')){
         var idx = arr.findIndex(function(x){ return x.id===item.id; });
