@@ -182,6 +182,17 @@
   table.budget-table tr:last-child td{border-bottom:none;}
   table.budget-table td.price{font-family:'Space Mono',monospace; color:var(--gold); text-align:right;}
 
+  .badge-status{
+    font-family:'Space Mono',monospace; font-size:11px; padding:3px 10px;
+    border-radius:100px; white-space:nowrap; display:inline-block;
+  }
+  .badge-pago{
+    background:rgba(79,110,93,0.12); color:var(--sage); border:1px solid rgba(79,110,93,0.35);
+  }
+  .badge-naopago{
+    background:rgba(181,73,58,0.12); color:var(--danger); border:1px solid rgba(181,73,58,0.35);
+  }
+
   .empty{text-align:center; padding:40px 20px; color:#9a9384;}
   .empty .display{font-size:18px; color:var(--ink-soft); margin-bottom:6px;}
 
@@ -737,10 +748,10 @@
     var paid = personTotals();
 
     var rows = [];
-    state.transports.forEach(function(i){ rows.push({cat:'Transporte', desc:[i.type,i.from&&i.to?(i.from+' → '+i.to):(i.from||i.to)].filter(Boolean).join(' · '), price:num(i.price)}); });
-    state.lodgings.forEach(function(i){ rows.push({cat:'Acomodação', desc:(i.location||i.name)||'(sem local)', price:num(i.price)}); });
-    state.days.forEach(function(i){ if(num(i.cost)>0) rows.push({cat:'Roteiro', desc:(i.place||'(sem local)')+(i.date?' · '+fmtDateLong(i.date):''), price:num(i.cost)}); });
-    state.extras.forEach(function(i){ rows.push({cat:'Gasto extra', desc:[i.category,i.desc].filter(Boolean).join(' · ')||'(sem descrição)', price:num(i.price)}); });
+    state.transports.forEach(function(i){ rows.push({cat:'Transporte', desc:[i.type,i.from&&i.to?(i.from+' → '+i.to):(i.from||i.to)].filter(Boolean).join(' · '), price:num(i.price), payer:i.payer||'Não pago'}); });
+    state.lodgings.forEach(function(i){ rows.push({cat:'Acomodação', desc:(i.location||i.name)||'(sem local)', price:num(i.price), payer:i.payer||'Não pago'}); });
+    state.days.forEach(function(i){ if(num(i.cost)>0) rows.push({cat:'Roteiro', desc:(i.place||'(sem local)')+(i.date?' · '+fmtDateLong(i.date):''), price:num(i.cost), payer:i.payer||'Não pago'}); });
+    state.extras.forEach(function(i){ rows.push({cat:'Gasto extra', desc:[i.category,i.desc].filter(Boolean).join(' · ')||'(sem descrição)', price:num(i.price), payer:i.payer||'Não pago'}); });
 
     var html = '';
     html += '<div class="summary-hero">';
@@ -760,9 +771,12 @@
     if(rows.length===0){
       html += '<div class="empty"><div class="display">Sem custos lançados</div>Preços adicionados em cada seção aparecem aqui.</div>';
     } else {
-      html += '<table class="budget-table"><thead><tr><th>Categoria</th><th>Descrição</th><th style="text-align:right;">Preço</th></tr></thead><tbody>';
+      html += '<table class="budget-table"><thead><tr><th>Categoria</th><th>Descrição</th><th style="text-align:right;">Preço</th><th style="text-align:center;">Status</th></tr></thead><tbody>';
       rows.forEach(function(r){
-        html += '<tr><td>'+r.cat+'</td><td>'+ (r.desc||'—') +'</td><td class="price">'+fmtMoney(r.price)+'</td></tr>';
+        var paidBadge = r.payer==='Não pago'
+          ? '<span class="badge-status badge-naopago">Não pago</span>'
+          : '<span class="badge-status badge-pago">Pago</span>';
+        html += '<tr><td>'+r.cat+'</td><td>'+ (r.desc||'—') +'</td><td class="price">'+fmtMoney(r.price)+'</td><td style="text-align:center;">'+paidBadge+'</td></tr>';
       });
       html += '</tbody></table>';
     }
