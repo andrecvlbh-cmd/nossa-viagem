@@ -2,7 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1F2E33">
 <title>Roteiro de Viagem</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -28,6 +30,8 @@
     color:var(--ink);
     font-family:'Inter',sans-serif;
     -webkit-font-smoothing:antialiased;
+    -webkit-text-size-adjust:100%;
+    -webkit-tap-highlight-color:transparent;
   }
   h1,h2,h3,.display{
     font-family:'Fraunces',serif;
@@ -71,7 +75,9 @@
   }
 
   /* ---------- Tabs ---------- */
-  nav.tabs{display:flex; gap:6px; margin-top:22px; border-bottom:1px solid var(--line);}
+  nav.tabs{display:flex; gap:6px; margin-top:22px; border-bottom:1px solid var(--line); overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none;}
+  nav.tabs::-webkit-scrollbar{display:none;}
+  nav.tabs button{white-space:nowrap; flex-shrink:0;}
   nav.tabs button{
     font-family:'Inter',sans-serif; font-size:14px; font-weight:500;
     background:none; border:none; padding:12px 4px; margin-right:20px;
@@ -111,7 +117,9 @@
   }
   .day-card::before{left:-9px;}
   .day-card::after{right:-9px;}
-  .day-head{display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;}
+  .day-head{display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:nowrap;}
+  .day-head > div:first-child{min-width:0; flex:1;}
+  .day-total-wrap{flex-shrink:0;}
   .day-date{font-family:'Space Mono',monospace; font-size:12px; color:var(--rose-dark); letter-spacing:0.04em;}
   .day-place{font-family:'Fraunces',serif; font-size:19px; margin-top:2px;}
   .day-place:empty::before{content:"Local"; color:#b7b0a0;}
@@ -150,7 +158,8 @@
   .conv{font-family:'Space Mono',monospace; font-size:10px; color:#9a9384; white-space:nowrap;}
   .conv:empty{display:none;}
   /* Sem custo: esconde moeda e "quem pagou" (mantém o espaço para não pular) */
-  .line:not(.has-cost) .cur-btn, .line:not(.has-cost) select{visibility:hidden;}
+  .line:not(.has-cost) .cur-btn{display:none;}
+  .line:not(.has-cost) select{visibility:hidden;}
   .price-row{display:flex; align-items:center; gap:6px;}
 
   .line .l-cost:empty::before{content:"custo"; color:#cfc7b4;}
@@ -291,16 +300,44 @@
     .day-card{padding:16px 14px;}
   }
   @media (max-width:760px){
+    #app{padding:0 12px calc(60px + env(safe-area-inset-bottom));}
+    header.pass{margin-top:calc(12px + env(safe-area-inset-top)); padding:18px 16px 16px;}
+    .pass-title{font-size:22px;}
+    .pass-sub{gap:14px 18px;}
+    .pass-field input[type=date]{font-size:16px;}
+    nav.tabs{margin-top:14px; position:sticky; top:0; z-index:5; background:var(--paper);}
+    nav.tabs button{padding:12px 2px; margin-right:14px; font-size:15px;}
+    section.view{margin-top:16px;}
+    .timeline{padding-left:18px;}
+    .timeline::before{left:5px;}
+    .day-dot{left:-20px; width:14px; height:14px; top:20px;}
+    .day-dot::before{width:4px; height:4px;}
+    .day-card{padding:14px 12px 12px;}
+    .day-card::before, .day-card::after{display:none;}
+    .day-title{font-size:17px;}
+    .day-total{font-size:14px;}
+
+    /* Linha: 1ª fileira horário + atividade; 2ª valor + ações; 3ª quem pagou (só com custo) */
     .line{
-      grid-template-columns:52px minmax(0,1fr) auto;
+      grid-template-columns:50px minmax(0,1fr) auto;
       grid-template-areas:"time text text" ". cost actions" ". payer payer";
-      row-gap:6px; column-gap:6px;
+      row-gap:4px; column-gap:6px; padding:8px 0;
     }
+    .line.travel{padding-left:6px; padding-right:2px;}
+    /* 16px evita o zoom automático do Safari ao tocar nos campos */
+    .line .l-time{font-size:16px; padding:2px 0; }
+    .line .l-text{font-size:16px;}
+    .line .l-cost{font-size:16px; min-width:64px; text-align:left;}
     .line .l-money{align-items:flex-start;}
     .money-row{justify-content:flex-start;}
-    .line select{justify-self:start; max-width:160px;}
+    .cur-btn{font-size:14px; padding:3px 8px; border-radius:6px;}
+    .line select{justify-self:start; max-width:180px; font-size:16px; padding:6px 8px;}
     .line:not(.has-cost) select{display:none;}
-    .line .l-actions .btn-ghost{padding:3px 4px;}
+    .line .l-actions .btn-ghost{min-width:36px; min-height:34px; padding:4px; font-size:16px;}
+    .day-actions .btn{font-size:15px; padding:9px 16px;}
+    .item-card{padding:14px 12px;}
+    .field .val, select.type-select, .add-date-row input{font-size:16px;}
+    .export-actions .btn{font-size:14px;}
   }
 </style>
 </head>
@@ -382,7 +419,7 @@
   </section>
 
   <div class="export-bar">
-    <span class="save-status"><span id="saveStatus">salvo</span> · versão 6 (euro)</span>
+    <span class="save-status"><span id="saveStatus">salvo</span> · versão 7 (celular)</span>
     <div class="export-actions">
       <button class="btn btn-sm" id="btnImport">Importar backup</button>
       <button class="btn btn-sm" id="btnExportJson">Exportar backup (.json)</button>
@@ -542,6 +579,15 @@
     });
   }
 
+  // Ao apagar todo o texto de um campo editável, limpa o <br> que o navegador deixa,
+  // para o texto de ajuda ("custo", "Atividade ou lugar"...) voltar a aparecer.
+  document.addEventListener('input', function(e){
+    var el = e.target;
+    if(el && el.isContentEditable && el.textContent.replace(/\u200B/g,'').trim()==='' && el.innerHTML!==''){
+      el.innerHTML = '';
+    }
+  }, true);
+
   // ---------- Helpers ----------
   function fmtMoney(n){
     n = Number(n)||0;
@@ -614,6 +660,10 @@
   var TIME_RE = /^~?\s*(\d{1,2})\s*(?:[h:]\s*(\d{2})|h)\s*$/i;
   var TIME_PREFIX_RE = /^~?\s*(\d{1,2})\s*(?:[h:]\s*(\d{2})|h)(?=\s|$)\s*(.*)$/i;
   function normTime(raw){
+    var digits = String(raw||'').trim().replace(/^~/, '');
+    if(/^\d{3,4}$/.test(digits)){ digits = digits.length===3 ? digits[0]+':'+digits.slice(1) : digits.slice(0,2)+':'+digits.slice(2); }
+    else if(/^\d{1,2}$/.test(digits)){ digits = digits+'h'; }
+    raw = digits;
     var m = String(raw||'').trim().match(TIME_RE);
     if(!m) return String(raw||'').trim();
     var h = parseInt(m[1],10), mi = m[2] ? parseInt(m[2],10) : 0;
@@ -817,7 +867,7 @@
             '<div class="line'+(it.travel?' travel':'')+(num(it.cost)>0?' has-cost':'')+'" data-id="'+esc(it.id)+'">'+
               '<input class="l-time" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="'+esc(it.time)+'">'+
               '<div class="l-text" contenteditable="true">'+esc(it.text)+'</div>'+
-              '<div class="l-money"><div class="money-row">'+curBtnHtml(it.cur)+'<div class="l-cost" contenteditable="true">'+esc(it.cost)+'</div></div><div class="conv">'+convText(it.cost, it.cur)+'</div></div>'+
+              '<div class="l-money"><div class="money-row">'+curBtnHtml(it.cur)+'<div class="l-cost" contenteditable="true" inputmode="decimal">'+esc(it.cost)+'</div></div><div class="conv">'+convText(it.cost, it.cur)+'</div></div>'+
               payerSelectHtml(it.payer)+
               '<div class="l-actions">'+
                 '<button class="btn btn-ghost trip-toggle" data-act="travel" title="'+(it.travel?'Desmarcar deslocamento':'Marcar como deslocamento entre cidades')+'">⇄</button>'+
@@ -961,7 +1011,7 @@
           '<div class="field"><label>Data</label><input type="date" class="val mono" data-field="date" value="'+(item.date||'')+'"></div>'+
           '<div class="field"><label>Horário</label><input type="time" class="val mono" data-field="time" value="'+(item.time||'')+'"></div>'+
           '<div class="field"><label>Empresa</label><div class="val" contenteditable="true" data-field="company" data-ph="Cia / operadora">'+(item.company||'')+'</div></div>'+
-          '<div class="field"><label>Preço</label><div class="price-row">'+curBtnHtml(item.cur)+'<div class="val price mono" contenteditable="true" data-field="price" data-ph="0,00">'+(item.price||'')+'</div></div><div class="conv">'+convText(item.price, item.cur)+'</div></div>'+
+          '<div class="field"><label>Preço</label><div class="price-row">'+curBtnHtml(item.cur)+'<div class="val price mono" contenteditable="true" inputmode="decimal" data-field="price" data-ph="0,00">'+(item.price||'')+'</div></div><div class="conv">'+convText(item.price, item.cur)+'</div></div>'+
         '</div>'+
         '<div class="item-notes" contenteditable="true" data-field="notes">'+(item.notes||'')+'</div>';
       bindItemCard(card, item, state.transports, renderTransports);
@@ -1006,7 +1056,7 @@
           '<div class="field"><label>Cidade / bairro</label><div class="val" contenteditable="true" data-field="location" data-ph="Onde fica">'+(item.location||'')+'</div></div>'+
           '<div class="field"><label>Check-in</label><input type="date" class="val mono" data-field="checkin" value="'+(item.checkin||'')+'"></div>'+
           '<div class="field"><label>Check-out</label><input type="date" class="val mono" data-field="checkout" value="'+(item.checkout||'')+'"></div>'+
-          '<div class="field"><label>Preço total</label><div class="price-row">'+curBtnHtml(item.cur)+'<div class="val price mono" contenteditable="true" data-field="price" data-ph="0,00">'+(item.price||'')+'</div></div><div class="conv">'+convText(item.price, item.cur)+'</div></div>'+
+          '<div class="field"><label>Preço total</label><div class="price-row">'+curBtnHtml(item.cur)+'<div class="val price mono" contenteditable="true" inputmode="decimal" data-field="price" data-ph="0,00">'+(item.price||'')+'</div></div><div class="conv">'+convText(item.price, item.cur)+'</div></div>'+
         '</div>'+
         '<div class="item-notes" contenteditable="true" data-field="notes">'+(item.notes||'')+'</div>';
       bindItemCard(card, item, state.lodgings, renderLodgings);
@@ -1049,7 +1099,7 @@
         '<div class="item-fields">'+
           '<div class="field"><label>Descrição</label><div class="val" contenteditable="true" data-field="desc" data-ph="Ex: Jantar, presente...">'+(item.desc||'')+'</div></div>'+
           '<div class="field"><label>Data</label><input type="date" class="val mono" data-field="date" value="'+(item.date||'')+'"></div>'+
-          '<div class="field"><label>Preço</label><div class="price-row">'+curBtnHtml(item.cur)+'<div class="val price mono" contenteditable="true" data-field="price" data-ph="0,00">'+(item.price||'')+'</div></div><div class="conv">'+convText(item.price, item.cur)+'</div></div>'+
+          '<div class="field"><label>Preço</label><div class="price-row">'+curBtnHtml(item.cur)+'<div class="val price mono" contenteditable="true" inputmode="decimal" data-field="price" data-ph="0,00">'+(item.price||'')+'</div></div><div class="conv">'+convText(item.price, item.cur)+'</div></div>'+
         '</div>'+
         '<div class="item-notes" contenteditable="true" data-field="notes">'+(item.notes||'')+'</div>';
       bindItemCard(card, item, state.extras, renderExtras);
