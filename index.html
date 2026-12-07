@@ -75,7 +75,7 @@
   }
 
   /* ---------- Tabs ---------- */
-  nav.tabs{display:flex; gap:6px; margin-top:22px; border-bottom:1px solid var(--line); overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none;}
+  nav.tabs{display:flex; gap:6px; margin-top:22px; border-bottom:1px solid var(--line); overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; scrollbar-width:none; overscroll-behavior-x:contain; touch-action:pan-x pan-y;}
   nav.tabs::-webkit-scrollbar{display:none;}
   nav.tabs button{white-space:nowrap; flex-shrink:0;}
   nav.tabs button{
@@ -85,7 +85,7 @@
   }
   nav.tabs button.active{opacity:1; color:var(--ink);}
   nav.tabs button.active::after{
-    content:""; position:absolute; left:0; right:0; bottom:-1px; height:2px; background:var(--rose);
+    content:""; position:absolute; left:0; right:0; bottom:0; height:2px; background:var(--rose);
   }
   nav.tabs button .count{
     font-family:'Space Mono',monospace; font-size:10px; color:var(--rose-dark);
@@ -138,13 +138,28 @@
   .lines{margin-top:12px;}
   .lines-empty{font-size:13px; color:#b7b0a0; padding:8px 0; border-top:1px dashed var(--line);}
   .line{
-    display:grid; grid-template-columns:58px minmax(0,1fr) 128px 118px auto;
+    display:grid; grid-template-columns:86px minmax(0,1fr) 128px 118px auto;
     grid-template-areas:"time text cost payer actions";
     gap:8px; align-items:center; padding:7px 0; border-top:1px dashed var(--line);
   }
   .line .l-time{grid-area:time; width:100%; font-family:'Space Mono',monospace; font-size:13px; color:var(--rose-dark); border:1px solid transparent; border-radius:6px; padding:4px 5px; background:transparent;}
   .line .l-time:hover, .line .l-time:focus{border-color:var(--line-strong); background:#fff; outline:none;}
   .line .l-time::placeholder{color:#cfc7b4;}
+  .time-wrap{grid-area:time; position:relative; display:flex; align-items:center; min-width:0; height:32px;}
+  .time-wrap .l-time{width:100%; min-width:0; flex:1;}
+  .line .l-time{-webkit-appearance:none; appearance:none; height:32px; line-height:normal; overflow:hidden; white-space:nowrap; color-scheme:light;}
+  .line .l-time::-webkit-datetime-edit{white-space:nowrap; padding:0;}
+  .line .l-time::-webkit-datetime-edit-fields-wrapper{white-space:nowrap;}
+  .line .l-time::-webkit-date-and-time-value{text-align:left;}
+  .line .l-time::-webkit-calendar-picker-indicator{opacity:0.35; cursor:pointer; margin-left:2px;}
+  @media (pointer:coarse){ .line .l-time::-webkit-calendar-picker-indicator{display:none;} }
+  /* Safari do iPhone não mostra nada num horário vazio: exibe "--:--" por cima */
+  @supports (-webkit-touch-callout: none){
+    .time-wrap.no-time::after{
+      content:"--:--"; position:absolute; left:2px; top:50%; transform:translateY(-50%);
+      font-family:'Space Mono',monospace; font-size:16px; color:#cfc7b4; pointer-events:none;
+    }
+  }
   .line .l-text{grid-area:text; font-size:14px; line-height:1.45; outline:none; min-height:20px; word-break:break-word;}
   .line .l-text:empty::before{content:"Atividade ou lugar"; color:#b7b0a0;}
   .line .l-money{grid-area:cost; display:flex; flex-direction:column; align-items:flex-end; gap:1px; min-width:0;}
@@ -283,7 +298,7 @@
     body{background:#fff;}
     nav.tabs, .btn-add, .row-actions, .item-notes:empty, .export-bar, .btn-ghost{display:none !important;}
     .day-actions, .paste-panel, .add-date-row, .lines-empty, .line .l-actions{display:none !important;}
-    .line{grid-template-columns:58px minmax(0,1fr) 128px 118px;}
+    .line{grid-template-columns:86px minmax(0,1fr) 128px 118px;}
     .line:not(.has-cost) .l-cost{visibility:hidden;}
     section.view{display:block !important; page-break-inside:avoid; margin-top:30px;}
     header.pass{background:#fff !important; color:var(--ink) !important; border:1px solid var(--ink);}
@@ -319,7 +334,7 @@
 
     /* Linha: 1ª fileira horário + atividade; 2ª valor + ações; 3ª quem pagou (só com custo) */
     .line{
-      grid-template-columns:50px minmax(0,1fr) auto;
+      grid-template-columns:64px minmax(0,1fr) auto;
       grid-template-areas:"time text text" ". cost actions" ". payer payer";
       row-gap:4px; column-gap:6px; padding:8px 0;
     }
@@ -419,7 +434,7 @@
   </section>
 
   <div class="export-bar">
-    <span class="save-status"><span id="saveStatus">salvo</span> · versão 7 (celular)</span>
+    <span class="save-status"><span id="saveStatus">salvo</span> · versão 8 (horário de rolar)</span>
     <div class="export-actions">
       <button class="btn btn-sm" id="btnImport">Importar backup</button>
       <button class="btn btn-sm" id="btnExportJson">Exportar backup (.json)</button>
@@ -865,7 +880,7 @@
         day.items.forEach(function(it, idx){
           linesHtml +=
             '<div class="line'+(it.travel?' travel':'')+(num(it.cost)>0?' has-cost':'')+'" data-id="'+esc(it.id)+'">'+
-              '<input class="l-time" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="'+esc(it.time)+'">'+
+              '<label class="time-wrap'+(it.time?'':' no-time')+'"><input class="l-time" type="time" value="'+esc(it.time)+'" aria-label="Horário"></label>'+
               '<div class="l-text" contenteditable="true">'+esc(it.text)+'</div>'+
               '<div class="l-money"><div class="money-row">'+curBtnHtml(it.cur)+'<div class="l-cost" contenteditable="true" inputmode="decimal">'+esc(it.cost)+'</div></div><div class="conv">'+convText(it.cost, it.cur)+'</div></div>'+
               payerSelectHtml(it.payer)+
@@ -908,7 +923,9 @@
         function item(){ var d = findDay(date); return d && d.items.find(function(i){ return i.id===id; }); }
         row.querySelector('.l-time').addEventListener('change', function(){
           var it = item(); if(!it) return;
-          it.time = normTime(this.value); this.value = it.time; scheduleSave();
+          it.time = this.value ? normTime(this.value) : '';
+          this.parentNode.classList.toggle('no-time', !it.time);
+          scheduleSave();
         });
         row.querySelector('.l-text').addEventListener('input', function(){
           var it = item(); if(!it) return;
