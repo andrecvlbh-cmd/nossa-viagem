@@ -385,10 +385,6 @@
     </div>
     <div class="pass-sub">
       <div class="pass-field">
-        <label>Destino</label>
-        <div class="val" id="tripDestino" contenteditable="true" data-ph="Para onde?"></div>
-      </div>
-      <div class="pass-field">
         <label>Ida</label>
         <input type="date" id="tripInicio" class="val mono">
       </div>
@@ -450,7 +446,7 @@
   </section>
 
   <div class="export-bar">
-    <span class="save-status"><span id="saveStatus">salvo</span> · versão 9 (datas DD/MM)</span>
+    <span class="save-status"><span id="saveStatus">salvo</span> · versão 10</span>
     <div class="export-actions">
       <button class="btn btn-sm" id="btnImport">Importar backup</button>
       <button class="btn btn-sm" id="btnExportJson">Exportar backup (.json)</button>
@@ -666,7 +662,6 @@
   function bindHeader(){
     var t = state.trip;
     document.getElementById('tripTitle').textContent = t.title || '';
-    document.getElementById('tripDestino').textContent = t.destino || '';
     document.getElementById('tripInicio').value = t.inicio || '';
     document.getElementById('tripFim').value = t.fim || '';
     enhanceDateInputs(document.querySelector('header.pass'));
@@ -676,7 +671,7 @@
     document.getElementById('tripP2').textContent = t.p2 || 'Viajante 2';
     updateDuration();
 
-    ['tripTitle','tripDestino','tripMoeda','tripP1','tripP2'].forEach(function(id){
+    ['tripTitle','tripMoeda','tripP1','tripP2'].forEach(function(id){
       document.getElementById(id).addEventListener('input', function(){
         var map = {tripTitle:'title',tripDestino:'destino',tripMoeda:'moeda',tripP1:'p1',tripP2:'p2'};
         state.trip[map[id]] = textOrEmpty(this);
