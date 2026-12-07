@@ -351,7 +351,7 @@
   </section>
 
   <div class="export-bar">
-    <span class="save-status"><span id="saveStatus">salvo</span> · versão 3 (roteiro por dia)</span>
+    <span class="save-status"><span id="saveStatus">salvo</span> · versão 4 (roteiro por dia)</span>
     <div class="export-actions">
       <button class="btn btn-sm" id="btnImport">Importar backup</button>
       <button class="btn btn-sm" id="btnExportJson">Exportar backup (.json)</button>
@@ -429,19 +429,26 @@
   }
 
   var saveTimer = null;
+  var lastSeenJson = null;
+  var pendingLocal = false;
   function scheduleSave(){
     var el = document.getElementById('saveStatus');
     el.textContent = 'salvando…';
+    pendingLocal = true;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function(){
       if(firebaseReady && docRef){
         suppressNextSnapshot = true;
-        docRef.set({ json: JSON.stringify(state), updatedAt: Date.now() }).then(function(){
+        var json = JSON.stringify(state);
+        lastSeenJson = json;
+        pendingLocal = false;
+        docRef.set({ json: json, updatedAt: Date.now() }).then(function(){
           el.textContent = 'salvo na nuvem · ' + new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
         }).catch(function(err){
           el.textContent = 'erro ao salvar na nuvem';
         });
       } else {
+        pendingLocal = false;
         try{
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           el.textContent = 'salvo neste navegador · ' + new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
@@ -457,6 +464,7 @@
     if(firebaseReady && docRef){
       docRef.get().then(function(snap){
         if(snap.exists && snap.data().json){
+          lastSeenJson = snap.data().json;
           try{ state = Object.assign(state, JSON.parse(snap.data().json)); }catch(e){}
         }
         render();
@@ -473,8 +481,14 @@
 
   function listenForRemoteChanges(){
     docRef.onSnapshot(function(snap){
-      if(suppressNextSnapshot){ suppressNextSnapshot = false; return; }
+      // Ignora o eco das nossas próprias gravações e a primeira leitura repetida
+      // (que é igual ao que já foi carregado) — antes ela desfazia as conversões.
+      if(snap.metadata && snap.metadata.hasPendingWrites) return;
+      if(suppressNextSnapshot){ suppressNextSnapshot = false; }
       if(!snap.exists || !snap.data().json) return;
+      if(snap.data().json === lastSeenJson) return;
+      if(pendingLocal) return; // há alteração local ainda não salva; ela vai prevalecer
+      lastSeenJson = snap.data().json;
       var active = document.activeElement;
       var editing = active && (active.isContentEditable || active.tagName==='INPUT' || active.tagName==='TEXTAREA');
       if(editing) return;
@@ -603,7 +617,7 @@
     if(!Array.isArray(state.legacyDays)) state.legacyDays = [];
 
     // Correção única: remove linhas duplicadas criadas pela primeira versão da conversão.
-    if(!state.itineraryFix1){
+    if(!state.itineraryFix2){
       state.itinerary.forEach(function(d){
         var seen = {};
         d.items = (d.items||[]).filter(function(i){
@@ -617,7 +631,7 @@
         if(!o || !o.id || seenIds[o.id]) return false;
         seenIds[o.id] = true; return true;
       });
-      state.itineraryFix1 = true;
+      state.itineraryFix2 = true;
       changed = true;
     }
 
@@ -669,12 +683,12 @@
     '2026-12-28':'Londres → Porto → Rio'
   };
   function seedTitlesOnce(){
-    if(state.titlesSeedV1) return false;
+    if(state.titlesSeedV2) return false;
     Object.keys(TITLES_V1).forEach(function(date){
       var d = getOrCreateDay(date);
       if(!(d.title||'').trim()) d.title = TITLES_V1[date];
     });
-    state.titlesSeedV1 = true;
+    state.titlesSeedV2 = true;
     return true;
   }
 
