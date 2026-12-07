@@ -277,6 +277,14 @@
   table.budget-table td{padding:10px 14px; border-bottom:1px solid var(--line);}
   table.budget-table tr:last-child td{border-bottom:none;}
   table.budget-table td.price{font-family:'Space Mono',monospace; color:var(--gold); text-align:right;}
+  .budget-list{display:none;}
+  .bl-row{display:flex; justify-content:space-between; gap:12px; padding:12px 14px; border-bottom:1px solid var(--line);}
+  .bl-row:last-child{border-bottom:none;}
+  .bl-main{min-width:0;}
+  .bl-desc{font-size:15px; line-height:1.35; word-break:break-word;}
+  .bl-cat{font-size:11px; text-transform:uppercase; letter-spacing:0.07em; color:#9a9384; margin-top:3px;}
+  .bl-side{display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0;}
+  .bl-price{font-family:'Space Mono',monospace; color:var(--gold); font-size:15px; text-align:right; white-space:nowrap;}
 
   .badge-status{
     font-family:'Space Mono',monospace; font-size:11px; padding:3px 10px;
@@ -369,6 +377,17 @@
     .dt-wrap{font-size:16px; min-height:34px;}
     .field .val, select.type-select, .add-date-row input{font-size:16px;}
     .export-actions .btn{font-size:14px;}
+    /* Orçamento no celular */
+    table.budget-table{display:none;}
+    .budget-list{display:block; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden;}
+    .summary-hero{flex-direction:column; align-items:stretch; padding:20px 18px; gap:16px;}
+    .summary-hero .total{font-size:30px;}
+    .paid-cols{display:grid; grid-template-columns:1fr 1fr; gap:12px; border-top:1px solid rgba(250,246,236,0.15); padding-top:14px;}
+    .paid-col{text-align:left;}
+    .paid-col .amt{font-size:18px; white-space:nowrap;}
+    .breakdown{grid-template-columns:1fr 1fr; gap:10px;}
+    .bd-card{padding:12px;}
+    .bd-card .amt{font-size:16px; white-space:nowrap;}
   }
 </style>
 </head>
@@ -446,7 +465,7 @@
   </section>
 
   <div class="export-bar">
-    <span class="save-status"><span id="saveStatus">salvo</span> · versão 10</span>
+    <span class="save-status"><span id="saveStatus">salvo</span> · versão 11</span>
     <div class="export-actions">
       <button class="btn btn-sm" id="btnImport">Importar backup</button>
       <button class="btn btn-sm" id="btnExportJson">Exportar backup (.json)</button>
@@ -1282,6 +1301,18 @@
         html += '<tr><td>'+r.cat+'</td><td>'+ (r.desc||'—') +'</td><td class="price">'+(r.cur==='EUR' ? fmtEUR(r.orig)+'<div class="conv">≈ '+fmtMoney(r.price)+'</div>' : fmtMoney(r.price))+'</td><td style="text-align:center;">'+paidBadge+'</td></tr>';
       });
       html += '</tbody></table>';
+      // Versão em lista para o celular (a tabela fica larga demais e desalinhava a página)
+      html += '<div class="budget-list">';
+      rows.forEach(function(r){
+        var paidBadge = r.payer==='Não pago'
+          ? '<span class="badge-status badge-naopago">Não pago</span>'
+          : '<span class="badge-status badge-pago">'+esc(r.payer==='Meio a meio'?'Meio a meio':r.payer)+'</span>';
+        html += '<div class="bl-row">'+
+          '<div class="bl-main"><div class="bl-desc">'+esc(r.desc||'—')+'</div><div class="bl-cat">'+r.cat+'</div></div>'+
+          '<div class="bl-side"><div class="bl-price">'+(r.cur==='EUR' ? fmtEUR(r.orig)+'<div class="conv">≈ '+fmtMoney(r.price)+'</div>' : fmtMoney(r.price))+'</div>'+paidBadge+'</div>'+
+        '</div>';
+      });
+      html += '</div>';
     }
     document.getElementById('budgetContent').innerHTML = html;
   }
