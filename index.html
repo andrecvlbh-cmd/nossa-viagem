@@ -264,6 +264,8 @@
     .timeline{padding-left:26px;}
     .day-dot{left:-26px;}
     .day-card{padding:16px 14px;}
+  }
+  @media (max-width:760px){
     .line{
       grid-template-columns:52px minmax(0,1fr) auto auto;
       grid-template-areas:"time text text text" ". cost payer actions";
@@ -593,22 +595,55 @@
 
   // Converte os "dias" do formato antigo (um card por atividade, com texto livre)
   // em linhas dentro do dia certo. Os originais ficam guardados em state.legacyDays.
+  // Idempotente: um dia antigo que já foi convertido (mesmo id) nunca é convertido de novo,
+  // mesmo que chegue outra vez pela sincronização do Firebase.
   function migrateLegacyDays(){
+    var changed = false;
     if(!Array.isArray(state.itinerary)) state.itinerary = [];
-    if(!Array.isArray(state.days) || state.days.length===0) return false;
+    if(!Array.isArray(state.legacyDays)) state.legacyDays = [];
+
+    // Correção única: remove linhas duplicadas criadas pela primeira versão da conversão.
+    if(!state.itineraryFix1){
+      state.itinerary.forEach(function(d){
+        var seen = {};
+        d.items = (d.items||[]).filter(function(i){
+          var k = [i.time||'', (i.text||'').trim(), String(i.cost||''), i.payer||''].join('|');
+          if(seen[k]) return false;
+          seen[k] = true; return true;
+        });
+      });
+      var seenIds = {};
+      state.legacyDays = state.legacyDays.filter(function(o){
+        if(!o || !o.id || seenIds[o.id]) return false;
+        seenIds[o.id] = true; return true;
+      });
+      state.itineraryFix1 = true;
+      changed = true;
+    }
+
+    if(!Array.isArray(state.days) || state.days.length===0) return changed;
+
+    var done = {};
+    state.legacyDays.forEach(function(o){ if(o && o.id) done[o.id] = true; });
+    state.itinerary.forEach(function(d){ (d.items||[]).forEach(function(i){ if(i.legacyId) done[i.legacyId] = true; }); });
+
     state.days.forEach(function(old){
+      if(old && old.id && done[old.id]) return;
       var day = getOrCreateDay(old.date||'');
       var lines = String(old.notes||'').split('\n').map(function(l){ return l.trim(); }).filter(Boolean);
+      var created = [];
       var first = newItem({text:(old.place||'').trim(), cost:old.cost||'', payer:old.payer||'Não pago'});
       if(lines.length && isTimeOnly(lines[0])) first.time = normTime(lines.shift());
-      if(first.text || first.time || num(first.cost)>0) day.items.push(first);
+      if(first.text || first.time || num(first.cost)>0) created.push(first);
       lines.forEach(function(l){
-        if(isTimeOnly(l)){ day.items.push(newItem({time:normTime(l)})); return; }
+        if(isTimeOnly(l)){ created.push(newItem({time:normTime(l)})); return; }
         var p = parseLine(l);
-        day.items.push(newItem({time:p.time, text:p.text}));
+        created.push(newItem({time:p.time, text:p.text}));
       });
+      created.forEach(function(i){ i.legacyId = old.id; day.items.push(i); });
+      state.legacyDays.push(old);
+      if(old && old.id) done[old.id] = true;
     });
-    state.legacyDays = (Array.isArray(state.legacyDays) ? state.legacyDays : []).concat(state.days);
     state.days = [];
     return true;
   }
