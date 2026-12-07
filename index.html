@@ -130,7 +130,7 @@
   .lines{margin-top:12px;}
   .lines-empty{font-size:13px; color:#b7b0a0; padding:8px 0; border-top:1px dashed var(--line);}
   .line{
-    display:grid; grid-template-columns:58px minmax(0,1fr) 86px 118px auto;
+    display:grid; grid-template-columns:58px minmax(0,1fr) 128px 118px auto;
     grid-template-areas:"time text cost payer actions";
     gap:8px; align-items:center; padding:7px 0; border-top:1px dashed var(--line);
   }
@@ -139,7 +139,20 @@
   .line .l-time::placeholder{color:#cfc7b4;}
   .line .l-text{grid-area:text; font-size:14px; line-height:1.45; outline:none; min-height:20px; word-break:break-word;}
   .line .l-text:empty::before{content:"Atividade ou lugar"; color:#b7b0a0;}
-  .line .l-cost{grid-area:cost; font-family:'Space Mono',monospace; font-size:13px; color:var(--gold); outline:none; text-align:right; min-height:18px; border-bottom:1px dotted var(--line-strong); padding-bottom:1px;}
+  .line .l-money{grid-area:cost; display:flex; flex-direction:column; align-items:flex-end; gap:1px; min-width:0;}
+  .money-row{display:flex; align-items:center; gap:5px; justify-content:flex-end;}
+  .line .l-cost{font-family:'Space Mono',monospace; font-size:13px; color:var(--gold); outline:none; text-align:right; min-height:18px; min-width:46px; white-space:nowrap; border-bottom:1px dotted var(--line-strong); padding-bottom:1px;}
+  .cur-btn{
+    font-family:'Space Mono',monospace; font-size:11px; line-height:1.4; cursor:pointer;
+    border:1px solid var(--line-strong); border-radius:5px; padding:0 5px; background:#fff; color:var(--ink-soft);
+  }
+  .cur-btn.eur{background:rgba(169,120,43,0.12); color:var(--gold); border-color:rgba(169,120,43,0.5);}
+  .conv{font-family:'Space Mono',monospace; font-size:10px; color:#9a9384; white-space:nowrap;}
+  .conv:empty{display:none;}
+  /* Sem custo: esconde moeda e "quem pagou" (mantém o espaço para não pular) */
+  .line:not(.has-cost) .cur-btn, .line:not(.has-cost) select{visibility:hidden;}
+  .price-row{display:flex; align-items:center; gap:6px;}
+
   .line .l-cost:empty::before{content:"custo"; color:#cfc7b4;}
   .line select{grid-area:payer; font-size:12px; padding:4px 6px;}
   .line .l-actions{grid-area:actions; display:flex; gap:0; align-items:center;}
@@ -261,7 +274,8 @@
     body{background:#fff;}
     nav.tabs, .btn-add, .row-actions, .item-notes:empty, .export-bar, .btn-ghost{display:none !important;}
     .day-actions, .paste-panel, .add-date-row, .lines-empty, .line .l-actions{display:none !important;}
-    .line{grid-template-columns:58px minmax(0,1fr) 86px 118px;}
+    .line{grid-template-columns:58px minmax(0,1fr) 128px 118px;}
+    .line:not(.has-cost) .l-cost{visibility:hidden;}
     section.view{display:block !important; page-break-inside:avoid; margin-top:30px;}
     header.pass{background:#fff !important; color:var(--ink) !important; border:1px solid var(--ink);}
     header.pass .pass-eyebrow, header.pass .pill-stamp{color:var(--ink) !important; border-color:var(--ink) !important;}
@@ -278,13 +292,15 @@
   }
   @media (max-width:760px){
     .line{
-      grid-template-columns:52px minmax(0,1fr) auto auto;
-      grid-template-areas:"time text text text" ". cost payer actions";
+      grid-template-columns:52px minmax(0,1fr) auto;
+      grid-template-areas:"time text text" ". cost actions" ". payer payer";
       row-gap:6px; column-gap:6px;
     }
-    .line .l-cost{text-align:left; min-width:48px; white-space:nowrap;}
-    .line select{max-width:96px;}
-    .line .l-actions .btn-ghost{padding:3px 3px;}
+    .line .l-money{align-items:flex-start;}
+    .money-row{justify-content:flex-start;}
+    .line select{justify-self:start; max-width:160px;}
+    .line:not(.has-cost) select{display:none;}
+    .line .l-actions .btn-ghost{padding:3px 4px;}
   }
 </style>
 </head>
@@ -315,6 +331,10 @@
       <div class="pass-field">
         <label>Moeda</label>
         <div class="val" id="tripMoeda" contenteditable="true" data-ph="R$"></div>
+      </div>
+      <div class="pass-field">
+        <label>Cotação do euro</label>
+        <div class="val mono" style="display:flex;align-items:center;gap:4px;">1 € = R$ <input type="text" inputmode="decimal" id="tripEur" class="mono" style="width:52px;background:transparent;border:none;border-bottom:1px dotted rgba(250,246,236,0.4);color:var(--paper);font-size:14px;outline:none;"></div>
       </div>
     </div>
     <div class="pass-people">
@@ -362,7 +382,7 @@
   </section>
 
   <div class="export-bar">
-    <span class="save-status"><span id="saveStatus">salvo</span> · versão 5 (roteiro por dia)</span>
+    <span class="save-status"><span id="saveStatus">salvo</span> · versão 6 (euro)</span>
     <div class="export-actions">
       <button class="btn btn-sm" id="btnImport">Importar backup</button>
       <button class="btn btn-sm" id="btnExportJson">Exportar backup (.json)</button>
@@ -398,6 +418,15 @@
   };
   var TRIP_ID = "nossa-viagem"; // pode trocar por um "código secreto" se quiser mais de uma viagem
   var uid = function(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); };
+
+  // ---------- Moeda (R$ / €) ----------
+  function num(v){ var n = parseFloat(String(v||'0').replace(',','.')); return isNaN(n)?0:n; }
+  function eurRate(){ var r = num(state.trip && state.trip.eurRate); return r>0 ? r : 6; }
+  function toBRL(v, cur){ var n = num(v); return cur==='EUR' ? n*eurRate() : n; }
+  function fmtEUR(n){ return '€ ' + (Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:2, maximumFractionDigits:2}); }
+  function fmtCur(v, cur){ return cur==='EUR' ? fmtEUR(num(v)) : fmtMoney(num(v)); }
+  function curBtnHtml(cur){ return '<button type="button" class="cur-btn'+(cur==='EUR'?' eur':'')+'" data-act="cur" title="Trocar moeda (R$ / €)">'+(cur==='EUR'?'€':'R$')+'</button>'; }
+  function convText(v, cur){ return (cur==='EUR' && num(v)>0) ? '≈ '+fmtMoney(num(v)*eurRate()) : ''; }
 
   function payerSelectHtml(value){
     var v = value || 'Não pago';
@@ -534,6 +563,7 @@
     document.getElementById('tripInicio').value = t.inicio || '';
     document.getElementById('tripFim').value = t.fim || '';
     document.getElementById('tripMoeda').textContent = t.moeda || 'R$';
+    document.getElementById('tripEur').value = String(eurRate()).replace('.',',');
     document.getElementById('tripP1').textContent = t.p1 || 'Viajante 1';
     document.getElementById('tripP2').textContent = t.p2 || 'Viajante 2';
     updateDuration();
@@ -545,6 +575,12 @@
         if(id==='tripMoeda') renderBudget();
         scheduleSave();
       });
+    });
+    document.getElementById('tripEur').addEventListener('change', function(){
+      var r = num(this.value);
+      if(r>0){ state.trip.eurRate = r; }
+      this.value = String(eurRate()).replace('.',',');
+      renderDays(); renderTransports(); renderLodgings(); renderExtras(); renderBudget(); scheduleSave();
     });
     document.getElementById('tripInicio').addEventListener('change', function(){ state.trip.inicio = this.value; updateDuration(); renderDays(); scheduleSave(); });
     document.getElementById('tripFim').addEventListener('change', function(){ state.trip.fim = this.value; updateDuration(); renderDays(); scheduleSave(); });
@@ -602,6 +638,7 @@
   function newItem(o){
     o = o || {};
     var it = {id:uid(), time:o.time||'', text:o.text||'', cost:o.cost||'', payer:o.payer||'Não pago'};
+    if(o.cur) it.cur = o.cur;
     if(looksLikeTravel(it.text)) it.travel = true;
     return it;
   }
@@ -625,7 +662,18 @@
     if(!Array.isArray(d.items)) d.items = [];
     return d;
   }
-  function dayTotal(d){ return (d.items||[]).reduce(function(s,i){ return s+num(i.cost); },0); }
+  function dayTotal(d){ return (d.items||[]).reduce(function(s,i){ return s+toBRL(i.cost, i.cur); },0); }
+  function defaultCurFor(date){
+    var ini = state.trip && state.trip.inicio;
+    return (date && ini && date > ini) ? 'EUR' : 'BRL';
+  }
+  function dayTotalHtml(d){
+    var eur=0, brl=0;
+    (d.items||[]).forEach(function(i){ if(i.cur==='EUR') eur+=num(i.cost); else brl+=num(i.cost); });
+    if(eur<=0) return fmtMoney(brl);
+    var parts = [fmtEUR(eur)]; if(brl>0) parts.push(fmtMoney(brl));
+    return '≈ '+fmtMoney(brl+eur*eurRate())+'<div class="conv">'+parts.join(' + ')+'</div>';
+  }
   function allItems(){
     var out = [];
     (state.itinerary||[]).forEach(function(d){ (d.items||[]).forEach(function(i){ out.push({day:d, item:i}); }); });
@@ -766,10 +814,10 @@
       } else {
         day.items.forEach(function(it, idx){
           linesHtml +=
-            '<div class="line'+(it.travel?' travel':'')+'" data-id="'+esc(it.id)+'">'+
+            '<div class="line'+(it.travel?' travel':'')+(num(it.cost)>0?' has-cost':'')+'" data-id="'+esc(it.id)+'">'+
               '<input class="l-time" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="'+esc(it.time)+'">'+
               '<div class="l-text" contenteditable="true">'+esc(it.text)+'</div>'+
-              '<div class="l-cost" contenteditable="true">'+esc(it.cost)+'</div>'+
+              '<div class="l-money"><div class="money-row">'+curBtnHtml(it.cur)+'<div class="l-cost" contenteditable="true">'+esc(it.cost)+'</div></div><div class="conv">'+convText(it.cost, it.cur)+'</div></div>'+
               payerSelectHtml(it.payer)+
               '<div class="l-actions">'+
                 '<button class="btn btn-ghost trip-toggle" data-act="travel" title="'+(it.travel?'Desmarcar deslocamento':'Marcar como deslocamento entre cidades')+'">⇄</button>'+
@@ -788,7 +836,7 @@
             '<div>'+dateHtml+
               '<div class="day-title" contenteditable="true">'+esc(day.title)+'</div>'+
             '</div>'+
-            '<div class="day-total-wrap"><label>Custo do dia</label><div class="day-total">'+fmtMoney(dayTotal(day))+'</div></div>'+
+            '<div class="day-total-wrap"><label>Custo do dia</label><div class="day-total">'+dayTotalHtml(day)+'</div></div>'+
           '</div>'+
           '<div class="lines">'+linesHtml+'</div>'+
           '<div class="day-actions">'+
@@ -799,7 +847,7 @@
 
       var totalEl = wrap.querySelector('.day-total');
       function realDay(){ return getOrCreateDay(date); }
-      function refreshTotal(){ totalEl.textContent = fmtMoney(dayTotal(findDay(date)||day)); }
+      function refreshTotal(){ totalEl.innerHTML = dayTotalHtml(findDay(date)||day); }
 
       wrap.querySelector('.day-title').addEventListener('input', function(){
         realDay().title = textOrEmpty(this); scheduleSave();
@@ -818,7 +866,14 @@
         });
         row.querySelector('.l-cost').addEventListener('input', function(){
           var it = item(); if(!it) return;
-          it.cost = textOrEmpty(this).replace(',','.'); refreshTotal(); scheduleSave();
+          var hadCost = num(it.cost)>0;
+          it.cost = textOrEmpty(this).replace(',','.');
+          if(num(it.cost)>0 && !hadCost && !it.cur) it.cur = defaultCurFor(date);
+          row.classList.toggle('has-cost', num(it.cost)>0);
+          var btn = row.querySelector('.cur-btn');
+          btn.textContent = it.cur==='EUR' ? '€' : 'R$'; btn.classList.toggle('eur', it.cur==='EUR');
+          row.querySelector('.conv').textContent = convText(it.cost, it.cur);
+          refreshTotal(); scheduleSave();
         });
         row.querySelector('[data-field="payer"]').addEventListener('change', function(){
           var it = item(); if(!it) return;
@@ -831,6 +886,7 @@
             if(i<0) return;
             var act = btn.dataset.act;
             if(act==='travel'){ d.items[i].travel = !d.items[i].travel; }
+            else if(act==='cur'){ d.items[i].cur = d.items[i].cur==='EUR' ? 'BRL' : 'EUR'; }
             else if(act==='up' && i>0){ var t=d.items[i-1]; d.items[i-1]=d.items[i]; d.items[i]=t; }
             else if(act==='down' && i<d.items.length-1){ var t2=d.items[i+1]; d.items[i+1]=d.items[i]; d.items[i]=t2; }
             else if(act==='del'){
@@ -905,7 +961,7 @@
           '<div class="field"><label>Data</label><input type="date" class="val mono" data-field="date" value="'+(item.date||'')+'"></div>'+
           '<div class="field"><label>Horário</label><input type="time" class="val mono" data-field="time" value="'+(item.time||'')+'"></div>'+
           '<div class="field"><label>Empresa</label><div class="val" contenteditable="true" data-field="company" data-ph="Cia / operadora">'+(item.company||'')+'</div></div>'+
-          '<div class="field"><label>Preço</label><div class="val price mono" contenteditable="true" data-field="price" data-ph="0,00">'+(item.price||'')+'</div></div>'+
+          '<div class="field"><label>Preço</label><div class="price-row">'+curBtnHtml(item.cur)+'<div class="val price mono" contenteditable="true" data-field="price" data-ph="0,00">'+(item.price||'')+'</div></div><div class="conv">'+convText(item.price, item.cur)+'</div></div>'+
         '</div>'+
         '<div class="item-notes" contenteditable="true" data-field="notes">'+(item.notes||'')+'</div>';
       bindItemCard(card, item, state.transports, renderTransports);
@@ -950,7 +1006,7 @@
           '<div class="field"><label>Cidade / bairro</label><div class="val" contenteditable="true" data-field="location" data-ph="Onde fica">'+(item.location||'')+'</div></div>'+
           '<div class="field"><label>Check-in</label><input type="date" class="val mono" data-field="checkin" value="'+(item.checkin||'')+'"></div>'+
           '<div class="field"><label>Check-out</label><input type="date" class="val mono" data-field="checkout" value="'+(item.checkout||'')+'"></div>'+
-          '<div class="field"><label>Preço total</label><div class="val price mono" contenteditable="true" data-field="price" data-ph="0,00">'+(item.price||'')+'</div></div>'+
+          '<div class="field"><label>Preço total</label><div class="price-row">'+curBtnHtml(item.cur)+'<div class="val price mono" contenteditable="true" data-field="price" data-ph="0,00">'+(item.price||'')+'</div></div><div class="conv">'+convText(item.price, item.cur)+'</div></div>'+
         '</div>'+
         '<div class="item-notes" contenteditable="true" data-field="notes">'+(item.notes||'')+'</div>';
       bindItemCard(card, item, state.lodgings, renderLodgings);
@@ -993,7 +1049,7 @@
         '<div class="item-fields">'+
           '<div class="field"><label>Descrição</label><div class="val" contenteditable="true" data-field="desc" data-ph="Ex: Jantar, presente...">'+(item.desc||'')+'</div></div>'+
           '<div class="field"><label>Data</label><input type="date" class="val mono" data-field="date" value="'+(item.date||'')+'"></div>'+
-          '<div class="field"><label>Preço</label><div class="val price mono" contenteditable="true" data-field="price" data-ph="0,00">'+(item.price||'')+'</div></div>'+
+          '<div class="field"><label>Preço</label><div class="price-row">'+curBtnHtml(item.cur)+'<div class="val price mono" contenteditable="true" data-field="price" data-ph="0,00">'+(item.price||'')+'</div></div><div class="conv">'+convText(item.price, item.cur)+'</div></div>'+
         '</div>'+
         '<div class="item-notes" contenteditable="true" data-field="notes">'+(item.notes||'')+'</div>';
       bindItemCard(card, item, state.extras, renderExtras);
@@ -1005,7 +1061,7 @@
     });
   }
   document.getElementById('addExtra').addEventListener('click', function(){
-    state.extras.push({id:uid(), category:'Comida', desc:'', date:'', price:'', notes:'', payer:'Não pago'});
+    state.extras.push({id:uid(), category:'Comida', desc:'', date:'', price:'', notes:'', payer:'Não pago', cur:'EUR'});
     renderExtras(); scheduleSave();
   });
 
@@ -1018,8 +1074,14 @@
         var v = (el.tagName==='INPUT') ? el.value : textOrEmpty(el);
         if(f==='price') v = v.replace(',', '.');
         item[f] = v;
+        if(f==='price'){ var cv = card.querySelector('.conv'); if(cv) cv.textContent = convText(item.price, item.cur); }
         scheduleSave();
       });
+    });
+    var curBtn = card.querySelector('[data-act="cur"]');
+    if(curBtn) curBtn.addEventListener('click', function(){
+      item.cur = item.cur==='EUR' ? 'BRL' : 'EUR';
+      rerender(); scheduleSave();
     });
     var upBtn = card.querySelector('[data-action="up"]');
     var downBtn = card.querySelector('[data-action="down"]');
@@ -1052,38 +1114,42 @@
   }
 
   // ---------- Orçamento ----------
-  function num(v){ var n = parseFloat(String(v||'0').replace(',','.')); return isNaN(n)?0:n; }
   function personTotals(){
     var andre=0, leticia=0;
-    function apply(price, payer){
-      var p = num(price);
+    function apply(price, payer, cur){
+      var p = toBRL(price, cur);
       if(payer==='André') andre += p;
       else if(payer==='Letícia') leticia += p;
       else if(payer==='Meio a meio'){ andre += p/2; leticia += p/2; }
     }
-    state.transports.forEach(function(i){ apply(i.price, i.payer); });
-    state.lodgings.forEach(function(i){ apply(i.price, i.payer); });
-    allItems().forEach(function(x){ apply(x.item.cost, x.item.payer); });
-    state.extras.forEach(function(i){ apply(i.price, i.payer); });
+    state.transports.forEach(function(i){ apply(i.price, i.payer, i.cur); });
+    state.lodgings.forEach(function(i){ apply(i.price, i.payer, i.cur); });
+    allItems().forEach(function(x){ apply(x.item.cost, x.item.payer, x.item.cur); });
+    state.extras.forEach(function(i){ apply(i.price, i.payer, i.cur); });
     return {andre:andre, leticia:leticia};
   }
   function renderBudget(){
-    var totalTransport = state.transports.reduce(function(s,i){ return s+num(i.price); },0);
-    var totalLodging = state.lodgings.reduce(function(s,i){ return s+num(i.price); },0);
-    var totalDays = allItems().reduce(function(s,x){ return s+num(x.item.cost); },0);
-    var totalExtras = state.extras.reduce(function(s,i){ return s+num(i.price); },0);
+    var totalTransport = state.transports.reduce(function(s,i){ return s+toBRL(i.price, i.cur); },0);
+    var totalLodging = state.lodgings.reduce(function(s,i){ return s+toBRL(i.price, i.cur); },0);
+    var totalDays = allItems().reduce(function(s,x){ return s+toBRL(x.item.cost, x.item.cur); },0);
+    var totalExtras = state.extras.reduce(function(s,i){ return s+toBRL(i.price, i.cur); },0);
+    var totalEur = 0;
+    state.transports.concat(state.lodgings, state.extras).forEach(function(i){ if(i.cur==='EUR') totalEur += num(i.price); });
+    allItems().forEach(function(x){ if(x.item.cur==='EUR') totalEur += num(x.item.cost); });
     var grand = totalTransport+totalLodging+totalDays+totalExtras;
     var paid = personTotals();
 
     var rows = [];
-    state.transports.forEach(function(i){ rows.push({cat:'Transporte', desc:[i.type,i.from&&i.to?(i.from+' → '+i.to):(i.from||i.to)].filter(Boolean).join(' · '), price:num(i.price), payer:i.payer||'Não pago'}); });
-    state.lodgings.forEach(function(i){ rows.push({cat:'Acomodação', desc:(i.location||i.name)||'(sem local)', price:num(i.price), payer:i.payer||'Não pago'}); });
-    allItems().forEach(function(x){ var i=x.item; if(num(i.cost)>0) rows.push({cat:'Roteiro', desc:(i.text||'(sem descrição)')+(x.day.date?' · '+fmtDateLong(x.day.date):''), price:num(i.cost), payer:i.payer||'Não pago'}); });
-    state.extras.forEach(function(i){ rows.push({cat:'Gasto extra', desc:[i.category,i.desc].filter(Boolean).join(' · ')||'(sem descrição)', price:num(i.price), payer:i.payer||'Não pago'}); });
+    state.transports.forEach(function(i){ rows.push({cat:'Transporte', desc:[i.type,i.from&&i.to?(i.from+' → '+i.to):(i.from||i.to)].filter(Boolean).join(' · '), price:toBRL(i.price,i.cur), orig:num(i.price), cur:i.cur, payer:i.payer||'Não pago'}); });
+    state.lodgings.forEach(function(i){ rows.push({cat:'Acomodação', desc:(i.location||i.name)||'(sem local)', price:toBRL(i.price,i.cur), orig:num(i.price), cur:i.cur, payer:i.payer||'Não pago'}); });
+    allItems().forEach(function(x){ var i=x.item; if(num(i.cost)>0) rows.push({cat:'Roteiro', desc:(i.text||'(sem descrição)')+(x.day.date?' · '+fmtDateLong(x.day.date):''), price:toBRL(i.cost,i.cur), orig:num(i.cost), cur:i.cur, payer:i.payer||'Não pago'}); });
+    state.extras.forEach(function(i){ rows.push({cat:'Gasto extra', desc:[i.category,i.desc].filter(Boolean).join(' · ')||'(sem descrição)', price:toBRL(i.price,i.cur), orig:num(i.price), cur:i.cur, payer:i.payer||'Não pago'}); });
 
     var html = '';
     html += '<div class="summary-hero">';
-    html += '<div><div class="label">Custo total da viagem</div><div class="total mono">'+fmtMoney(grand)+'</div><div class="per-person">'+fmtMoney(grand/2)+' por pessoa · '+ (state.trip.p1||'Viajante 1') +' e '+ (state.trip.p2||'Viajante 2') +'</div></div>';
+    html += '<div><div class="label">Custo total da viagem</div><div class="total mono">'+fmtMoney(grand)+'</div><div class="per-person">'+fmtMoney(grand/2)+' por pessoa · '+ (state.trip.p1||'Viajante 1') +' e '+ (state.trip.p2||'Viajante 2') +'</div>'+
+      (totalEur>0 ? '<div class="per-person">Inclui '+fmtEUR(totalEur)+' em euro (≈ '+fmtMoney(totalEur*eurRate())+' a R$ '+String(eurRate()).replace('.',',')+')</div>' : '')+
+      '</div>';
     html += '<div class="paid-cols">';
     html += '<div class="paid-col"><div class="label">Pago por André</div><div class="amt mono">'+fmtMoney(paid.andre)+'</div></div>';
     html += '<div class="paid-col"><div class="label">Pago por Letícia</div><div class="amt mono">'+fmtMoney(paid.leticia)+'</div></div>';
@@ -1104,7 +1170,7 @@
         var paidBadge = r.payer==='Não pago'
           ? '<span class="badge-status badge-naopago">Não pago</span>'
           : '<span class="badge-status badge-pago">Pago</span>';
-        html += '<tr><td>'+r.cat+'</td><td>'+ (r.desc||'—') +'</td><td class="price">'+fmtMoney(r.price)+'</td><td style="text-align:center;">'+paidBadge+'</td></tr>';
+        html += '<tr><td>'+r.cat+'</td><td>'+ (r.desc||'—') +'</td><td class="price">'+(r.cur==='EUR' ? fmtEUR(r.orig)+'<div class="conv">≈ '+fmtMoney(r.price)+'</div>' : fmtMoney(r.price))+'</td><td style="text-align:center;">'+paidBadge+'</td></tr>';
       });
       html += '</tbody></table>';
     }
@@ -1165,19 +1231,20 @@
   }
   document.getElementById('btnExportCsv').addEventListener('click', function(){
     var lines = [];
-    lines.push(['Categoria','Item','Detalhes','Data','Preço','Quem pagou'].map(csvEscape).join(';'));
+    lines.push(['Categoria','Item','Detalhes','Data','Valor','Moeda','Valor em R$','Quem pagou'].map(csvEscape).join(';'));
+    function money(v, cur){ return [num(v).toFixed(2), cur==='EUR'?'EUR':'BRL', toBRL(v,cur).toFixed(2)]; }
     state.transports.forEach(function(i){
-      lines.push(['Transporte', i.type||'', (i.from||'')+' → '+(i.to||'')+(i.company?(' · '+i.company):''), i.date||'', num(i.price).toFixed(2), i.payer||'Não pago'].map(csvEscape).join(';'));
+      lines.push(['Transporte', i.type||'', (i.from||'')+' → '+(i.to||'')+(i.company?(' · '+i.company):''), i.date||''].concat(money(i.price,i.cur), [i.payer||'Não pago']).map(csvEscape).join(';'));
     });
     state.lodgings.forEach(function(i){
-      lines.push(['Acomodação', i.name||'', (i.location||'')+(i.checkin?(' · '+i.checkin+' a '+(i.checkout||'')):''), i.checkin||'', num(i.price).toFixed(2), i.payer||'Não pago'].map(csvEscape).join(';'));
+      lines.push(['Acomodação', i.name||'', (i.location||'')+(i.checkin?(' · '+i.checkin+' a '+(i.checkout||'')):''), i.checkin||''].concat(money(i.price,i.cur), [i.payer||'Não pago']).map(csvEscape).join(';'));
     });
     allItems().forEach(function(x){
       var i = x.item;
-      lines.push(['Roteiro', i.text||'', [i.time, x.day.title].filter(Boolean).join(' · '), x.day.date||'', num(i.cost).toFixed(2), i.payer||'Não pago'].map(csvEscape).join(';'));
+      lines.push(['Roteiro', i.text||'', [i.time, x.day.title].filter(Boolean).join(' · '), x.day.date||''].concat(money(i.cost,i.cur), [i.payer||'Não pago']).map(csvEscape).join(';'));
     });
     state.extras.forEach(function(i){
-      lines.push(['Gasto extra', i.category||'', i.desc||'', i.date||'', num(i.price).toFixed(2), i.payer||'Não pago'].map(csvEscape).join(';'));
+      lines.push(['Gasto extra', i.category||'', i.desc||'', i.date||''].concat(money(i.price,i.cur), [i.payer||'Não pago']).map(csvEscape).join(';'));
     });
     download('roteiro-viagem.csv', '\uFEFF'+lines.join('\n'), 'text/csv;charset=utf-8');
   });
