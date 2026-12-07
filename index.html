@@ -648,6 +648,36 @@
     return true;
   }
 
+  // Preenche uma única vez o "Cidade / resumo do dia" que estiver vazio.
+  // Depois disso o que for editado no app prevalece (inclusive apagar).
+  var TITLES_V1 = {
+    '2026-12-13':'Rio → Lisboa (voo TAP)',
+    '2026-12-14':'Lisboa → Londres Gatwick → Barcelona',
+    '2026-12-15':'Barcelona · Sagrada Família, Cañete e Gótico',
+    '2026-12-16':'Barcelona · Encants/Barça, Park Güell e Bunkers',
+    '2026-12-17':'Barcelona · Barceloneta, El Born e Montjuïc → Flixbus para Paris',
+    '2026-12-18':'Paris · Chegada e Montmartre',
+    '2026-12-19':'Paris · Do Louvre à Torre Eiffel',
+    '2026-12-20':'Paris · Disneyland',
+    '2026-12-21':'Paris → Bruxelas · Canal Saint-Martin e Marais',
+    '2026-12-22':'Bruxelas → Roterdã',
+    '2026-12-23':'Amsterdã · Heineken e Anne Frank',
+    '2026-12-24':'Amsterdã / Roterdã · Véspera de Natal',
+    '2026-12-25':'Amsterdã / Roterdã · Natal',
+    '2026-12-26':'Roterdã → Londres (Eurostar)',
+    '2026-12-27':'Londres',
+    '2026-12-28':'Londres → Porto → Rio'
+  };
+  function seedTitlesOnce(){
+    if(state.titlesSeedV1) return false;
+    Object.keys(TITLES_V1).forEach(function(date){
+      var d = getOrCreateDay(date);
+      if(!(d.title||'').trim()) d.title = TITLES_V1[date];
+    });
+    state.titlesSeedV1 = true;
+    return true;
+  }
+
   function tripDates(){
     var t = state.trip, out = [];
     if(!t.inicio || !t.fim) return out;
@@ -1071,6 +1101,7 @@
   // ---------- Render all ----------
   function render(){
     var migrated = migrateLegacyDays();
+    if(seedTitlesOnce()) migrated = true;
     bindHeader();
     renderDays();
     renderTransports();
