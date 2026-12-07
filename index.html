@@ -120,6 +120,44 @@
   .day-notes:empty::before{content:"O que vamos fazer, onde ficar, ideias..."; color:#b7b0a0;}
   .row-actions{display:flex; gap:8px; margin-top:12px;}
 
+  /* ---------- Roteiro: um card por dia, com linhas ---------- */
+  .day-title{font-family:'Fraunces',serif; font-size:19px; margin-top:2px; outline:none; min-width:120px;}
+  .day-title:empty::before{content:"Cidade / resumo do dia"; color:#b7b0a0;}
+  .day-total{font-family:'Space Mono',monospace; font-size:13px; color:var(--gold); white-space:nowrap; text-align:right;}
+  .day-total-wrap{display:flex; flex-direction:column; gap:3px; align-items:flex-end;}
+  .day-total-wrap label{font-size:10px; text-transform:uppercase; letter-spacing:0.08em; color:#9a9384;}
+  .day-date-input{font-family:'Space Mono',monospace; font-size:12px; border:1px solid var(--line-strong); border-radius:6px; padding:2px 6px; color:var(--rose-dark); background:#fff;}
+  .lines{margin-top:12px;}
+  .lines-empty{font-size:13px; color:#b7b0a0; padding:8px 0; border-top:1px dashed var(--line);}
+  .line{
+    display:grid; grid-template-columns:58px minmax(0,1fr) 86px 118px auto;
+    grid-template-areas:"time text cost payer actions";
+    gap:8px; align-items:center; padding:7px 0; border-top:1px dashed var(--line);
+  }
+  .line .l-time{grid-area:time; width:100%; font-family:'Space Mono',monospace; font-size:13px; color:var(--rose-dark); border:1px solid transparent; border-radius:6px; padding:4px 5px; background:transparent;}
+  .line .l-time:hover, .line .l-time:focus{border-color:var(--line-strong); background:#fff; outline:none;}
+  .line .l-time::placeholder{color:#cfc7b4;}
+  .line .l-text{grid-area:text; font-size:14px; line-height:1.45; outline:none; min-height:20px; word-break:break-word;}
+  .line .l-text:empty::before{content:"Atividade ou lugar"; color:#b7b0a0;}
+  .line .l-cost{grid-area:cost; font-family:'Space Mono',monospace; font-size:13px; color:var(--gold); outline:none; text-align:right; min-height:18px; border-bottom:1px dotted var(--line-strong); padding-bottom:1px;}
+  .line .l-cost:empty::before{content:"custo"; color:#cfc7b4;}
+  .line select{grid-area:payer; font-size:12px; padding:4px 6px;}
+  .line .l-actions{grid-area:actions; display:flex; gap:0; align-items:center;}
+  .line .l-actions .btn-ghost{padding:3px 6px; font-size:13px;}
+  .line .l-actions .btn-ghost:disabled{opacity:0.25; cursor:default;}
+  .line .l-actions .btn-ghost:disabled:hover{color:#9a9384;}
+  .day-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;}
+  .paste-panel{margin-top:10px; display:none;}
+  .paste-panel.open{display:block;}
+  .paste-panel textarea{
+    width:100%; min-height:120px; font-family:'Inter',sans-serif; font-size:13px; line-height:1.5;
+    border:1px solid var(--line-strong); border-radius:8px; padding:10px; resize:vertical; color:var(--ink);
+  }
+  .paste-panel .hint{font-size:12px; color:#9a9384; margin:0 0 6px;}
+  .paste-panel .btns{display:flex; gap:8px; margin-top:8px;}
+  .add-date-row{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; font-size:13px; color:var(--ink-soft);}
+  .add-date-row input{font-family:'Space Mono',monospace; font-size:13px; border:1px solid var(--line-strong); border-radius:8px; padding:6px 8px; background:#fff;}
+
   /* ---------- Generic list items (transport / lodging) ---------- */
   .item-card{
     background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:12px;
@@ -211,6 +249,8 @@
   @media print{
     body{background:#fff;}
     nav.tabs, .btn-add, .row-actions, .item-notes:empty, .export-bar, .btn-ghost{display:none !important;}
+    .day-actions, .paste-panel, .add-date-row, .lines-empty, .line .l-actions{display:none !important;}
+    .line{grid-template-columns:58px minmax(0,1fr) 86px 118px;}
     section.view{display:block !important; page-break-inside:avoid; margin-top:30px;}
     header.pass{background:#fff !important; color:var(--ink) !important; border:1px solid var(--ink);}
     header.pass .pass-eyebrow, header.pass .pill-stamp{color:var(--ink) !important; border-color:var(--ink) !important;}
@@ -223,6 +263,15 @@
     .pass-title{font-size:22px;}
     .timeline{padding-left:26px;}
     .day-dot{left:-26px;}
+    .day-card{padding:16px 14px;}
+    .line{
+      grid-template-columns:52px minmax(0,1fr) auto auto;
+      grid-template-areas:"time text text text" ". cost payer actions";
+      row-gap:6px; column-gap:6px;
+    }
+    .line .l-cost{text-align:left;}
+    .line select{max-width:108px;}
+    .line .l-actions .btn-ghost{padding:3px 4px;}
   }
 </style>
 </head>
@@ -273,7 +322,11 @@
 
   <section class="view active" id="view-roteiro">
     <div class="timeline" id="timelineList"></div>
-    <button class="btn btn-add" id="addDay">+ Adicionar dia</button>
+    <div class="add-date-row">
+      <span>Adicionar um dia fora das datas da viagem:</span>
+      <input type="date" id="addDayDate">
+      <button class="btn btn-sm" id="addDay">+ Adicionar dia</button>
+    </div>
   </section>
 
   <section class="view" id="view-transportes">
@@ -341,7 +394,8 @@
 
   var state = {
     trip: { title:'Nossa viagem', destino:'', inicio:'', fim:'', moeda:'R$', p1:'Você', p2:'Sua namorada' },
-    days: [],
+    days: [],        // formato antigo (um card por item) — migrado automaticamente para "itinerary"
+    itinerary: [],   // formato novo: [{id, date, title, items:[{id, time, text, cost, payer}]}]
     transports: [],
     lodgings: [],
     extras: []
@@ -420,7 +474,7 @@
       if(suppressNextSnapshot){ suppressNextSnapshot = false; return; }
       if(!snap.exists || !snap.data().json) return;
       var active = document.activeElement;
-      var editing = active && (active.isContentEditable || active.tagName==='INPUT');
+      var editing = active && (active.isContentEditable || active.tagName==='INPUT' || active.tagName==='TEXTAREA');
       if(editing) return;
       try{
         var incoming = JSON.parse(snap.data().json);
@@ -465,8 +519,8 @@
         scheduleSave();
       });
     });
-    document.getElementById('tripInicio').addEventListener('change', function(){ state.trip.inicio = this.value; updateDuration(); scheduleSave(); });
-    document.getElementById('tripFim').addEventListener('change', function(){ state.trip.fim = this.value; updateDuration(); scheduleSave(); });
+    document.getElementById('tripInicio').addEventListener('change', function(){ state.trip.inicio = this.value; updateDuration(); renderDays(); scheduleSave(); });
+    document.getElementById('tripFim').addEventListener('change', function(){ state.trip.fim = this.value; updateDuration(); renderDays(); scheduleSave(); });
   }
   function updateDuration(){
     var el = document.getElementById('tripDuration');
@@ -489,59 +543,255 @@
     });
   });
 
-  // ---------- Roteiro (days) ----------
+  // ---------- Roteiro: um card por dia, com linhas ----------
+  function esc(s){
+    return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  // Aceita "15:30", "15h30", "15h", "~11h00", "9:05" -> "15:30"
+  var TIME_RE = /^~?\s*(\d{1,2})\s*(?:[h:]\s*(\d{2})|h)\s*$/i;
+  var TIME_PREFIX_RE = /^~?\s*(\d{1,2})\s*(?:[h:]\s*(\d{2})|h)(?=\s|$)\s*(.*)$/i;
+  function normTime(raw){
+    var m = String(raw||'').trim().match(TIME_RE);
+    if(!m) return String(raw||'').trim();
+    var h = parseInt(m[1],10), mi = m[2] ? parseInt(m[2],10) : 0;
+    if(h>23 || mi>59) return String(raw||'').trim();
+    return (h<10?'0':'')+h+':'+(mi<10?'0':'')+mi;
+  }
+  function isTimeOnly(s){ return TIME_RE.test(String(s||'').trim()); }
+  // "- 10h15 Chegada do ônibus" -> {time:'10:15', text:'Chegada do ônibus'}
+  function parseLine(raw){
+    var s = String(raw||'').replace(/^\s*(?:[-•*·–—]|\d+\.)\s*/, '').trim();
+    var m = s.match(TIME_PREFIX_RE);
+    if(m && m[3]){
+      var h = parseInt(m[1],10), mi = m[2] ? parseInt(m[2],10) : 0;
+      if(h<=23 && mi<=59) return {time:normTime(m[1]+':'+(m[2]||'00')), text:m[3].replace(/^[-–—:]\s*/, '').trim()};
+    }
+    return {time:'', text:s};
+  }
+  function newItem(o){
+    o = o || {};
+    return {id:uid(), time:o.time||'', text:o.text||'', cost:o.cost||'', payer:o.payer||'Não pago'};
+  }
+  function findDay(date){
+    return (state.itinerary||[]).find(function(d){ return (d.date||'')===(date||''); });
+  }
+  function getOrCreateDay(date){
+    var d = findDay(date);
+    if(!d){
+      d = {id:uid(), date:date||'', title:'', items:[]};
+      state.itinerary.push(d);
+    }
+    if(!Array.isArray(d.items)) d.items = [];
+    return d;
+  }
+  function dayTotal(d){ return (d.items||[]).reduce(function(s,i){ return s+num(i.cost); },0); }
+  function allItems(){
+    var out = [];
+    (state.itinerary||[]).forEach(function(d){ (d.items||[]).forEach(function(i){ out.push({day:d, item:i}); }); });
+    return out;
+  }
+
+  // Converte os "dias" do formato antigo (um card por atividade, com texto livre)
+  // em linhas dentro do dia certo. Os originais ficam guardados em state.legacyDays.
+  function migrateLegacyDays(){
+    if(!Array.isArray(state.itinerary)) state.itinerary = [];
+    if(!Array.isArray(state.days) || state.days.length===0) return false;
+    state.days.forEach(function(old){
+      var day = getOrCreateDay(old.date||'');
+      var lines = String(old.notes||'').split('\n').map(function(l){ return l.trim(); }).filter(Boolean);
+      var first = newItem({text:(old.place||'').trim(), cost:old.cost||'', payer:old.payer||'Não pago'});
+      if(lines.length && isTimeOnly(lines[0])) first.time = normTime(lines.shift());
+      if(first.text || first.time || num(first.cost)>0) day.items.push(first);
+      lines.forEach(function(l){
+        if(isTimeOnly(l)){ day.items.push(newItem({time:normTime(l)})); return; }
+        var p = parseLine(l);
+        day.items.push(newItem({time:p.time, text:p.text}));
+      });
+    });
+    state.legacyDays = (Array.isArray(state.legacyDays) ? state.legacyDays : []).concat(state.days);
+    state.days = [];
+    return true;
+  }
+
+  function tripDates(){
+    var t = state.trip, out = [];
+    if(!t.inicio || !t.fim) return out;
+    var d1 = new Date(t.inicio+'T00:00:00'), d2 = new Date(t.fim+'T00:00:00');
+    if(isNaN(d1) || isNaN(d2) || d2<d1) return out;
+    for(var d=new Date(d1); d<=d2 && out.length<120; d.setDate(d.getDate()+1)){
+      var y=d.getFullYear(), m=d.getMonth()+1, dd=d.getDate();
+      out.push(y+'-'+(m<10?'0':'')+m+'-'+(dd<10?'0':'')+dd);
+    }
+    return out;
+  }
+
   function renderDays(){
     var list = document.getElementById('timelineList');
     list.innerHTML='';
-    document.getElementById('countRoteiro').textContent = state.days.length;
-    if(state.days.length===0){
-      list.innerHTML = '<div class="empty"><div class="display">Nenhum dia ainda</div>Adicione o primeiro dia do roteiro.</div>';
+    var inRange = tripDates();
+    var dates = inRange.slice();
+    (state.itinerary||[]).forEach(function(d){
+      if(d.date && dates.indexOf(d.date)===-1) dates.push(d.date);
+    });
+    dates.sort();
+    var undated = findDay('');
+    if(undated && undated.items && undated.items.length) dates.push('');
+
+    var totalItems = allItems().filter(function(x){ return (x.item.text||'').trim() || x.item.time || num(x.item.cost)>0; }).length;
+    document.getElementById('countRoteiro').textContent = totalItems;
+
+    if(dates.length===0){
+      list.innerHTML = '<div class="empty"><div class="display">Nenhum dia ainda</div>Preencha as datas de ida e volta lá em cima e os dias da viagem aparecem aqui.</div>';
       return;
     }
-    state.days.slice().sort(function(a,b){ return (a.date||'').localeCompare(b.date||''); }).forEach(function(day){
+
+    dates.forEach(function(date){
+      var existing = findDay(date);
+      var day = existing || {id:null, date:date, title:'', items:[]};
+      var isExtra = date==='' || inRange.indexOf(date)===-1;
       var wrap = document.createElement('div');
       wrap.className='day-stub';
+
+      var dateHtml = date
+        ? '<div class="day-date mono">'+esc(fmtDateLong(date))+'</div>'
+        : '<div class="day-date mono">Sem data</div>';
+
+      var linesHtml = '';
+      if(!day.items || day.items.length===0){
+        linesHtml = '<div class="lines-empty">Nenhuma atividade ainda.</div>';
+      } else {
+        day.items.forEach(function(it, idx){
+          linesHtml +=
+            '<div class="line" data-id="'+esc(it.id)+'">'+
+              '<input class="l-time" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="'+esc(it.time)+'">'+
+              '<div class="l-text" contenteditable="true">'+esc(it.text)+'</div>'+
+              '<div class="l-cost" contenteditable="true">'+esc(it.cost)+'</div>'+
+              payerSelectHtml(it.payer)+
+              '<div class="l-actions">'+
+                '<button class="btn btn-ghost" data-act="up" title="Subir"'+(idx===0?' disabled':'')+'>↑</button>'+
+                '<button class="btn btn-ghost" data-act="down" title="Descer"'+(idx===day.items.length-1?' disabled':'')+'>↓</button>'+
+                '<button class="btn btn-ghost" data-act="del" title="Remover linha">✕</button>'+
+              '</div>'+
+            '</div>';
+        });
+      }
+
       wrap.innerHTML =
         '<div class="day-dot"></div>'+
         '<div class="day-card">'+
           '<div class="day-head">'+
-            '<div>'+
-              '<div class="day-date mono">'+fmtDateLong(day.date)+'</div>'+
-              '<div class="day-place" contenteditable="true" data-field="place">'+ (day.place||'') +'</div>'+
+            '<div>'+dateHtml+
+              '<div class="day-title" contenteditable="true">'+esc(day.title)+'</div>'+
             '</div>'+
-            '<div class="field"><label>Custo do dia</label><div class="val price mono" contenteditable="true" data-field="cost" data-ph="0,00">'+ (day.cost||'') +'</div></div>'+
+            '<div class="day-total-wrap"><label>Custo do dia</label><div class="day-total">'+fmtMoney(dayTotal(day))+'</div></div>'+
           '</div>'+
-          '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;">'+
-            '<div class="field" style="max-width:180px;"><label>Data</label><input type="date" class="val mono" data-field="date" value="'+(day.date||'')+'"></div>'+
-            '<div class="payer-wrap"><label>Quem pagou</label>'+payerSelectHtml(day.payer)+'</div>'+
+          '<div class="lines">'+linesHtml+'</div>'+
+          '<div class="day-actions">'+
+            '<button class="btn btn-sm" data-act="add-line">+ Linha</button>'+
+            '<button class="btn btn-sm" data-act="paste">Colar lista</button>'+
+            (isExtra && existing ? '<button class="btn btn-ghost btn-sm" data-act="del-day">Remover dia</button>' : '')+
           '</div>'+
-          '<div class="day-notes" contenteditable="true" data-field="notes">'+ (day.notes||'') +'</div>'+
-          '<div class="row-actions"><button class="btn btn-ghost btn-sm" data-action="del">Remover dia</button></div>'+
+          '<div class="paste-panel">'+
+            '<p class="hint">Cole uma lista com uma atividade por linha. Horários no começo (10h15, 10:15) vão para a coluna de horário.</p>'+
+            '<textarea placeholder="- 10h15 Chegada do ônibus&#10;- 11h00 Deixar as malas no hotel&#10;- 12h30 Almoço"></textarea>'+
+            '<div class="btns"><button class="btn btn-sm btn-rose" data-act="paste-ok">Adicionar linhas</button><button class="btn btn-sm" data-act="paste-cancel">Cancelar</button></div>'+
+          '</div>'+
         '</div>';
-      var placeEl = wrap.querySelector('[data-field="place"]');
-      var costEl = wrap.querySelector('[data-field="cost"]');
-      var dateEl = wrap.querySelector('[data-field="date"]');
-      var payerEl = wrap.querySelector('[data-field="payer"]');
-      var notesEl = wrap.querySelector('[data-field="notes"]');
-      placeEl.addEventListener('input', function(){ day.place = textOrEmpty(this); scheduleSave(); });
-      costEl.addEventListener('input', function(){ day.cost = textOrEmpty(this).replace(',','.'); scheduleSave(); });
-      dateEl.addEventListener('change', function(){ day.date = this.value; scheduleSave(); renderDays(); });
-      payerEl.addEventListener('change', function(){ day.payer = this.value; scheduleSave(); });
-      notesEl.addEventListener('input', function(){ day.notes = this.textContent; scheduleSave(); });
-      wrap.querySelector('[data-action="del"]').addEventListener('click', function(){
-        if(confirm('Remover este dia do roteiro?')){
-          state.days = state.days.filter(function(d){ return d.id!==day.id; });
+
+      var totalEl = wrap.querySelector('.day-total');
+      function realDay(){ return getOrCreateDay(date); }
+      function refreshTotal(){ totalEl.textContent = fmtMoney(dayTotal(findDay(date)||day)); }
+
+      wrap.querySelector('.day-title').addEventListener('input', function(){
+        realDay().title = textOrEmpty(this); scheduleSave();
+      });
+
+      wrap.querySelectorAll('.line').forEach(function(row){
+        var id = row.dataset.id;
+        function item(){ var d = findDay(date); return d && d.items.find(function(i){ return i.id===id; }); }
+        row.querySelector('.l-time').addEventListener('change', function(){
+          var it = item(); if(!it) return;
+          it.time = normTime(this.value); this.value = it.time; scheduleSave();
+        });
+        row.querySelector('.l-text').addEventListener('input', function(){
+          var it = item(); if(!it) return;
+          it.text = textOrEmpty(this); scheduleSave();
+        });
+        row.querySelector('.l-cost').addEventListener('input', function(){
+          var it = item(); if(!it) return;
+          it.cost = textOrEmpty(this).replace(',','.'); refreshTotal(); scheduleSave();
+        });
+        row.querySelector('[data-field="payer"]').addEventListener('change', function(){
+          var it = item(); if(!it) return;
+          it.payer = this.value; scheduleSave();
+        });
+        row.querySelectorAll('[data-act]').forEach(function(btn){
+          btn.addEventListener('click', function(){
+            var d = findDay(date); if(!d) return;
+            var i = d.items.findIndex(function(x){ return x.id===id; });
+            if(i<0) return;
+            var act = btn.dataset.act;
+            if(act==='up' && i>0){ var t=d.items[i-1]; d.items[i-1]=d.items[i]; d.items[i]=t; }
+            else if(act==='down' && i<d.items.length-1){ var t2=d.items[i+1]; d.items[i+1]=d.items[i]; d.items[i]=t2; }
+            else if(act==='del'){
+              var it = d.items[i];
+              var hasContent = (it.text||'').trim() || num(it.cost)>0;
+              if(hasContent && !confirm('Remover esta linha?')) return;
+              d.items.splice(i,1);
+            } else return;
+            renderDays(); scheduleSave();
+          });
+        });
+      });
+
+      wrap.querySelector('[data-act="add-line"]').addEventListener('click', function(){
+        var d = realDay();
+        var it = newItem();
+        d.items.push(it);
+        renderDays(); scheduleSave();
+        var row = document.querySelector('.line[data-id="'+it.id+'"] .l-text');
+        if(row) row.focus();
+      });
+
+      var panel = wrap.querySelector('.paste-panel');
+      var ta = panel.querySelector('textarea');
+      wrap.querySelector('[data-act="paste"]').addEventListener('click', function(){
+        panel.classList.toggle('open');
+        if(panel.classList.contains('open')) ta.focus();
+      });
+      panel.querySelector('[data-act="paste-cancel"]').addEventListener('click', function(){
+        ta.value=''; panel.classList.remove('open');
+      });
+      panel.querySelector('[data-act="paste-ok"]').addEventListener('click', function(){
+        var lines = ta.value.split('\n').map(function(l){ return l.trim(); }).filter(Boolean);
+        if(!lines.length){ panel.classList.remove('open'); return; }
+        var d = realDay();
+        lines.forEach(function(l){
+          if(/^\*\*.*\*\*$/.test(l) || /^#+\s/.test(l)) return; // ignora títulos tipo **21/12 – ...**
+          var p = parseLine(l);
+          if(p.text || p.time) d.items.push(newItem(p));
+        });
+        ta.value='';
+        renderDays(); scheduleSave();
+      });
+
+      var delDay = wrap.querySelector('[data-act="del-day"]');
+      if(delDay) delDay.addEventListener('click', function(){
+        if(confirm('Remover este dia e todas as linhas dele?')){
+          state.itinerary = state.itinerary.filter(function(x){ return (x.date||'')!==(date||''); });
           renderDays(); scheduleSave();
         }
       });
+
       list.appendChild(wrap);
     });
   }
   document.getElementById('addDay').addEventListener('click', function(){
-    state.days.push({id:uid(), date:'', place:'', cost:'', notes:'', payer:'Não pago'});
+    var input = document.getElementById('addDayDate');
+    if(!input.value){ input.focus(); return; }
+    getOrCreateDay(input.value);
+    input.value = '';
     renderDays(); scheduleSave();
-    var cards = document.querySelectorAll('.day-place');
-    if(cards.length) cards[cards.length-1].focus();
   });
 
   // ---------- Transportes ----------
@@ -735,14 +985,14 @@
     }
     state.transports.forEach(function(i){ apply(i.price, i.payer); });
     state.lodgings.forEach(function(i){ apply(i.price, i.payer); });
-    state.days.forEach(function(i){ apply(i.cost, i.payer); });
+    allItems().forEach(function(x){ apply(x.item.cost, x.item.payer); });
     state.extras.forEach(function(i){ apply(i.price, i.payer); });
     return {andre:andre, leticia:leticia};
   }
   function renderBudget(){
     var totalTransport = state.transports.reduce(function(s,i){ return s+num(i.price); },0);
     var totalLodging = state.lodgings.reduce(function(s,i){ return s+num(i.price); },0);
-    var totalDays = state.days.reduce(function(s,i){ return s+num(i.cost); },0);
+    var totalDays = allItems().reduce(function(s,x){ return s+num(x.item.cost); },0);
     var totalExtras = state.extras.reduce(function(s,i){ return s+num(i.price); },0);
     var grand = totalTransport+totalLodging+totalDays+totalExtras;
     var paid = personTotals();
@@ -750,7 +1000,7 @@
     var rows = [];
     state.transports.forEach(function(i){ rows.push({cat:'Transporte', desc:[i.type,i.from&&i.to?(i.from+' → '+i.to):(i.from||i.to)].filter(Boolean).join(' · '), price:num(i.price), payer:i.payer||'Não pago'}); });
     state.lodgings.forEach(function(i){ rows.push({cat:'Acomodação', desc:(i.location||i.name)||'(sem local)', price:num(i.price), payer:i.payer||'Não pago'}); });
-    state.days.forEach(function(i){ if(num(i.cost)>0) rows.push({cat:'Roteiro', desc:(i.place||'(sem local)')+(i.date?' · '+fmtDateLong(i.date):''), price:num(i.cost), payer:i.payer||'Não pago'}); });
+    allItems().forEach(function(x){ var i=x.item; if(num(i.cost)>0) rows.push({cat:'Roteiro', desc:(i.text||'(sem descrição)')+(x.day.date?' · '+fmtDateLong(x.day.date):''), price:num(i.cost), payer:i.payer||'Não pago'}); });
     state.extras.forEach(function(i){ rows.push({cat:'Gasto extra', desc:[i.category,i.desc].filter(Boolean).join(' · ')||'(sem descrição)', price:num(i.price), payer:i.payer||'Não pago'}); });
 
     var html = '';
@@ -785,12 +1035,14 @@
 
   // ---------- Render all ----------
   function render(){
+    var migrated = migrateLegacyDays();
     bindHeader();
     renderDays();
     renderTransports();
     renderLodgings();
     renderExtras();
     renderBudget();
+    if(migrated) scheduleSave();
   }
 
   // ---------- Export: JSON ----------
@@ -816,7 +1068,7 @@
       try{
         var parsed = JSON.parse(reader.result);
         if(confirm('Importar este backup vai substituir os dados atuais. Continuar?')){
-          state = Object.assign({trip:{},days:[],transports:[],lodgings:[],extras:[]}, parsed);
+          state = Object.assign({trip:{},days:[],itinerary:[],transports:[],lodgings:[],extras:[]}, parsed);
           render(); scheduleSave();
         }
       }catch(err){ alert('Arquivo inválido.'); }
@@ -840,8 +1092,9 @@
     state.lodgings.forEach(function(i){
       lines.push(['Acomodação', i.name||'', (i.location||'')+(i.checkin?(' · '+i.checkin+' a '+(i.checkout||'')):''), i.checkin||'', num(i.price).toFixed(2), i.payer||'Não pago'].map(csvEscape).join(';'));
     });
-    state.days.forEach(function(i){
-      lines.push(['Roteiro', i.place||'', i.notes? i.notes.replace(/\n/g,' | ') : '', i.date||'', num(i.cost).toFixed(2), i.payer||'Não pago'].map(csvEscape).join(';'));
+    allItems().forEach(function(x){
+      var i = x.item;
+      lines.push(['Roteiro', i.text||'', [i.time, x.day.title].filter(Boolean).join(' · '), x.day.date||'', num(i.cost).toFixed(2), i.payer||'Não pago'].map(csvEscape).join(';'));
     });
     state.extras.forEach(function(i){
       lines.push(['Gasto extra', i.category||'', i.desc||'', i.date||'', num(i.price).toFixed(2), i.payer||'Não pago'].map(csvEscape).join(';'));
