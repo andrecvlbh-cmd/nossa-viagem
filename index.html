@@ -793,13 +793,7 @@
           '<div class="lines">'+linesHtml+'</div>'+
           '<div class="day-actions">'+
             '<button class="btn btn-sm" data-act="add-line">+ Linha</button>'+
-            '<button class="btn btn-sm" data-act="paste">Colar lista</button>'+
             (isExtra && existing ? '<button class="btn btn-ghost btn-sm" data-act="del-day">Remover dia</button>' : '')+
-          '</div>'+
-          '<div class="paste-panel">'+
-            '<p class="hint">Cole uma lista com uma atividade por linha. Horários no começo (10h15, 10:15) vão para a coluna de horário.</p>'+
-            '<textarea placeholder="- 10h15 Chegada do ônibus&#10;- 11h00 Deixar as malas no hotel&#10;- 12h30 Almoço"></textarea>'+
-            '<div class="btns"><button class="btn btn-sm btn-rose" data-act="paste-ok">Adicionar linhas</button><button class="btn btn-sm" data-act="paste-cancel">Cancelar</button></div>'+
           '</div>'+
         '</div>';
 
@@ -857,28 +851,6 @@
         renderDays(); scheduleSave();
         var row = document.querySelector('.line[data-id="'+it.id+'"] .l-text');
         if(row) row.focus();
-      });
-
-      var panel = wrap.querySelector('.paste-panel');
-      var ta = panel.querySelector('textarea');
-      wrap.querySelector('[data-act="paste"]').addEventListener('click', function(){
-        panel.classList.toggle('open');
-        if(panel.classList.contains('open')) ta.focus();
-      });
-      panel.querySelector('[data-act="paste-cancel"]').addEventListener('click', function(){
-        ta.value=''; panel.classList.remove('open');
-      });
-      panel.querySelector('[data-act="paste-ok"]').addEventListener('click', function(){
-        var lines = ta.value.split('\n').map(function(l){ return l.trim(); }).filter(Boolean);
-        if(!lines.length){ panel.classList.remove('open'); return; }
-        var d = realDay();
-        lines.forEach(function(l){
-          if(/^\*\*.*\*\*$/.test(l) || /^#+\s/.test(l)) return; // ignora títulos tipo **21/12 – ...**
-          var p = parseLine(l);
-          if(p.text || p.time) d.items.push(newItem(p));
-        });
-        ta.value='';
-        renderDays(); scheduleSave();
       });
 
       var delDay = wrap.querySelector('[data-act="del-day"]');
