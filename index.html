@@ -195,6 +195,16 @@
   .line .l-actions .btn-ghost.trip-toggle:hover{color:var(--rose);}
   .line.travel .l-actions .btn-ghost.trip-toggle{color:var(--rose);}
   .day-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;}
+
+  /* Datas e horários: mostra DD/MM/AAAA por cima do seletor nativo (que fica invisível e abre ao tocar) */
+  .dt-wrap{position:relative; display:inline-flex; align-items:center; min-height:30px; min-width:104px; cursor:pointer;
+    font-family:'Space Mono',monospace; font-size:14px; border-bottom:1px dotted var(--line-strong);}
+  .dt-wrap.is-time{min-width:58px;}
+  .dt-wrap .dt-show.ph{color:#b7b0a0;}
+  .dt-wrap input{position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; border:0; padding:0; margin:0; font-size:16px; -webkit-appearance:none; appearance:none;}
+  header.pass .dt-wrap{color:var(--paper); border-bottom-color:rgba(250,246,236,0.4); font-size:15px;}
+  header.pass .dt-wrap .dt-show.ph{color:rgba(250,246,236,0.4);}
+  .add-date-row .dt-wrap{background:#fff; border:1px solid var(--line-strong); border-radius:8px; padding:4px 10px;}
   .paste-panel{margin-top:10px; display:none;}
   .paste-panel.open{display:block;}
   .paste-panel textarea{
@@ -351,6 +361,12 @@
     .line .l-actions .btn-ghost{min-width:36px; min-height:34px; padding:4px; font-size:16px;}
     .day-actions .btn{font-size:15px; padding:9px 16px;}
     .item-card{padding:14px 12px;}
+    .item-top{display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"title actions" "payer payer"; gap:10px 8px; align-items:center;}
+    .item-top .item-title-row{grid-area:title;}
+    .item-top .item-actions{grid-area:actions;}
+    .item-top .payer-wrap{grid-area:payer; flex-direction:row; align-items:center; gap:8px;}
+    .item-actions .btn-ghost{min-height:34px; font-size:15px;}
+    .dt-wrap{font-size:16px; min-height:34px;}
     .field .val, select.type-select, .add-date-row input{font-size:16px;}
     .export-actions .btn{font-size:14px;}
   }
@@ -434,7 +450,7 @@
   </section>
 
   <div class="export-bar">
-    <span class="save-status"><span id="saveStatus">salvo</span> · versão 8 (horário de rolar)</span>
+    <span class="save-status"><span id="saveStatus">salvo</span> · versão 9 (datas DD/MM)</span>
     <div class="export-actions">
       <button class="btn btn-sm" id="btnImport">Importar backup</button>
       <button class="btn btn-sm" id="btnExportJson">Exportar backup (.json)</button>
@@ -603,6 +619,35 @@
     }
   }, true);
 
+  // ---------- Datas DD/MM/AAAA e horários HH:MM ----------
+  function fmtDateBR(v){ var m = String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3]+'/'+m[2]+'/'+m[1] : ''; }
+  function refreshDt(input){
+    var show = input.parentNode && input.parentNode.querySelector('.dt-show');
+    if(!show) return;
+    var isTime = input.type==='time';
+    var txt = isTime ? (input.value||'') : fmtDateBR(input.value);
+    var label = txt || (isTime ? '--:--' : 'dd/mm/aaaa');
+    if(show.textContent !== label) show.textContent = label;   // evita laço com o MutationObserver
+    if(show.classList.contains('ph') === !!txt) show.classList.toggle('ph', !txt);
+  }
+  function enhanceDateInputs(root){
+    (root||document).querySelectorAll('input[type="date"], input[type="time"]').forEach(function(input){
+      if(input.classList.contains('l-time')) return;          // horário das linhas do roteiro já tem estilo próprio
+      if(input.parentNode && input.parentNode.classList.contains('dt-wrap')){ refreshDt(input); return; }
+      var wrap = document.createElement('span');
+      wrap.className = 'dt-wrap' + (input.type==='time' ? ' is-time' : '');
+      var show = document.createElement('span'); show.className = 'dt-show';
+      input.parentNode.insertBefore(wrap, input);
+      wrap.appendChild(show); wrap.appendChild(input);
+      input.addEventListener('input', function(){ refreshDt(input); });
+      input.addEventListener('change', function(){ refreshDt(input); });
+      input.addEventListener('click', function(){ try{ if(input.showPicker) input.showPicker(); }catch(e){} });
+      refreshDt(input);
+    });
+  }
+  new MutationObserver(function(){ enhanceDateInputs(document.getElementById('app')); })
+    .observe(document.getElementById('app'), {childList:true, subtree:true});
+
   // ---------- Helpers ----------
   function fmtMoney(n){
     n = Number(n)||0;
@@ -612,7 +657,8 @@
     if(!d) return 'Sem data';
     var dt = new Date(d+'T00:00:00');
     if(isNaN(dt)) return d;
-    return dt.toLocaleDateString('pt-BR',{weekday:'short', day:'2-digit', month:'short'});
+    var wd = dt.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','');
+    return wd + ', ' + fmtDateBR(d);
   }
   function textOrEmpty(el){ return el.textContent.trim(); }
 
@@ -623,6 +669,7 @@
     document.getElementById('tripDestino').textContent = t.destino || '';
     document.getElementById('tripInicio').value = t.inicio || '';
     document.getElementById('tripFim').value = t.fim || '';
+    enhanceDateInputs(document.querySelector('header.pass'));
     document.getElementById('tripMoeda').textContent = t.moeda || 'R$';
     document.getElementById('tripEur').value = String(eurRate()).replace('.',',');
     document.getElementById('tripP1').textContent = t.p1 || 'Viajante 1';
