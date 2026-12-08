@@ -465,7 +465,7 @@
   </section>
 
   <div class="export-bar">
-    <span class="save-status"><span id="saveStatus">salvo</span> · versão 11</span>
+    <span class="save-status"><span id="saveStatus">salvo</span> · versão 12</span>
     <div class="export-actions">
       <button class="btn btn-sm" id="btnImport">Importar backup</button>
       <button class="btn btn-sm" id="btnExportJson">Exportar backup (.json)</button>
@@ -554,8 +554,46 @@
   var saveTimer = null;
   var lastSeenJson = null;
   var pendingLocal = false;
+
+  // ---------- Proteção contra apagar o roteiro ----------
+  // Só grava na nuvem depois de ter lido o roteiro da nuvem. Antes, se a leitura falhasse
+  // (internet ruim), o app gravava a versão vazia por cima de tudo.
+  var wantsCloud = FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey.indexOf('COLE_AQUI') === -1;
+  var cloudLoaded = false;
+  var lastCount = 0;
+  var COPY_KEY = STORAGE_KEY + '-copia';
+  function countContent(s){
+    var n = (s.transports||[]).length + (s.lodgings||[]).length + (s.extras||[]).length + (s.days||[]).length;
+    (s.itinerary||[]).forEach(function(d){ n += (d.items||[]).length; });
+    return n;
+  }
+  function keepCopy(json){ try{ localStorage.setItem(COPY_KEY, json); }catch(e){} }
+  function setReadOnly(on){
+    document.querySelectorAll('header.pass, section.view').forEach(function(el){ el.inert = on; });
+    document.getElementById('btnImport').disabled = on;
+  }
+  function showOffline(){
+    var shown = false;
+    try{
+      var raw = localStorage.getItem(COPY_KEY);
+      if(raw){ state = Object.assign(state, JSON.parse(raw)); shown = true; }
+    }catch(e){}
+    if(shown) render();
+    setReadOnly(true);
+    var el = document.getElementById('syncStatus');
+    el.textContent = shown
+      ? 'Sem conexão: mostrando a última cópia, só para leitura. Tentando de novo…'
+      : 'Sem conexão: o roteiro não carregou (nada foi apagado). Tentando de novo…';
+    el.style.color = 'var(--danger)';
+  }
+
   function scheduleSave(){
     var el = document.getElementById('saveStatus');
+    if(wantsCloud && !cloudLoaded) return;
+    if(wantsCloud && countContent(state)===0 && lastCount>5){
+      el.textContent = 'não salvo: o roteiro ficaria vazio. Recarregue a página';
+      return;
+    }
     el.textContent = 'salvando…';
     pendingLocal = true;
     clearTimeout(saveTimer);
@@ -564,6 +602,8 @@
         suppressNextSnapshot = true;
         var json = JSON.stringify(state);
         lastSeenJson = json;
+        lastCount = countContent(state);
+        keepCopy(json);
         pendingLocal = false;
         docRef.set({ json: json, updatedAt: Date.now() }).then(function(){
           el.textContent = 'salvo na nuvem · ' + new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
@@ -582,18 +622,33 @@
     }, 400);
   }
 
+  var retryTimer = null;
   function load(){
-    setStatusBanner();
     if(firebaseReady && docRef){
-      docRef.get().then(function(snap){
+      docRef.get({source:'server'}).then(function(snap){
         if(snap.exists && snap.data().json){
+          var parsed = JSON.parse(snap.data().json);   // se vier corrompido, cai no catch e não grava nada
           lastSeenJson = snap.data().json;
-          try{ state = Object.assign(state, JSON.parse(snap.data().json)); }catch(e){}
+          state = Object.assign(state, parsed);
+          lastCount = countContent(state);
+          if(lastCount>0) keepCopy(lastSeenJson);
         }
+        cloudLoaded = true;
+        setReadOnly(false);
+        setStatusBanner();
         render();
         listenForRemoteChanges();
-      }).catch(function(){ render(); });
+      }).catch(function(){
+        if(cloudLoaded) return;
+        showOffline();
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(load, 8000);
+      });
+    } else if(wantsCloud){
+      showOffline();   // o Firebase nem chegou a carregar
+      window.addEventListener('online', function(){ location.reload(); });
     } else {
+      setStatusBanner();
       try{
         var raw = localStorage.getItem(STORAGE_KEY);
         if(raw){ state = Object.assign(state, JSON.parse(raw)); }
@@ -619,6 +674,8 @@
         var incoming = JSON.parse(snap.data().json);
         if(JSON.stringify(incoming) !== JSON.stringify(state)){
           state = Object.assign(state, incoming);
+          lastCount = countContent(state);
+          if(lastCount>0) keepCopy(lastSeenJson);
           render();
         }
       }catch(e){}
